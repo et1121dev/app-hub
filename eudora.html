@@ -1,0 +1,682 @@
+<!doctype html>
+<html lang="en">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width, initial-scale=1">
+<title>Eudora Pro 3.0.1 — Chief's apps</title>
+<style>
+  /* ---- 1996 desktop ---- */
+  :root{
+    --face:#c0c0c0; --light:#ffffff; --shadow:#808080; --dark:#404040;
+    --navy:#000080; --teal:#008080;
+  }
+  *{box-sizing:border-box}
+  html,body{height:100%}
+  body{
+    margin:0;background:var(--teal);color:#000;
+    font:12px/1.35 Tahoma,"MS Sans Serif",Geneva,Verdana,sans-serif;
+    display:flex;align-items:center;justify-content:center;padding:18px;
+  }
+
+  /* ---- app window ---- */
+  .app{
+    display:flex;flex-direction:column;
+    width:min(1040px,100%);height:min(720px,calc(100vh - 36px));height:min(720px,calc(100dvh - 36px));
+    background:var(--face);
+    border:2px solid;border-color:#dfdfdf var(--dark) var(--dark) #dfdfdf;
+    box-shadow:3px 3px 0 rgba(0,0,0,.35);
+  }
+  .titlebar{
+    display:flex;align-items:center;gap:6px;height:23px;flex:none;
+    padding:0 3px;background:linear-gradient(90deg,#000080,#1084d0);color:#fff;
+    font-size:11.5px;font-weight:700;letter-spacing:.01em;
+    user-select:none;
+  }
+  .titlebar .ticon{display:flex;flex:none}
+  .titlebar .ticon svg{width:15px;height:15px}
+  .titlebar .ttitle{flex:1;overflow:hidden;white-space:nowrap;text-overflow:ellipsis}
+  .tbtns{display:flex;gap:2px;flex:none}
+  .tbtns span{
+    display:grid;place-items:center;width:16px;height:15px;
+    background:var(--face);color:#000;font-size:10px;line-height:1;font-weight:700;
+    border:1px solid;border-color:#fff var(--dark) var(--dark) #fff;
+  }
+
+  .menubar{
+    display:flex;flex:none;gap:2px;padding:1px 4px;background:var(--face);
+    font-size:11.5px;user-select:none;
+  }
+  .menubar span{padding:1px 8px;cursor:default}
+  .menubar span:hover{background:var(--navy);color:#fff}
+
+  .toolbar{
+    display:flex;align-items:center;gap:2px;flex:none;
+    padding:3px 5px 4px;border-top:1px solid #dfdfdf;border-bottom:1px solid var(--shadow);
+    background:var(--face);
+  }
+  .tb{
+    display:flex;align-items:center;gap:5px;padding:4px 8px;
+    background:var(--face);color:#000;font:inherit;font-size:11.5px;
+    border:1px solid;border-color:#fff var(--shadow) var(--shadow) #fff;
+    cursor:pointer;user-select:none;
+  }
+  .tb svg{width:16px;height:16px;fill:none;stroke:#000;stroke-width:1.3;stroke-linecap:round;stroke-linejoin:round;flex:none}
+  .tb:hover{background:#d2d2d2}
+  .tb:active{border-color:var(--shadow) #fff #fff var(--shadow);padding:5px 7px 3px 9px}
+  .tb:focus-visible{outline:1px dotted #000;outline-offset:-3px}
+  .sep{width:2px;height:26px;margin:0 4px;border-left:1px solid var(--shadow);border-right:1px solid #fff}
+  .conn{margin-left:auto;color:#404040;font-size:11px;letter-spacing:.02em;white-space:nowrap}
+
+  /* ---- three panes ---- */
+  .body{
+    flex:1;min-height:0;display:grid;grid-template-columns:172px 1fr;
+    gap:4px;padding:4px;background:var(--face);
+  }
+  .pane{
+    background:#fff;border:1px solid;border-color:var(--shadow) #fff #fff var(--shadow);
+    min-height:0;display:flex;flex-direction:column;overflow:hidden;
+  }
+  .mailboxes{overflow:auto}
+  #mbox{margin:0;padding:0;list-style:none}
+  #mbox li{
+    display:flex;align-items:center;gap:7px;padding:3px 7px;
+    font-size:12px;cursor:default;white-space:nowrap;
+  }
+  #mbox li:hover{background:#e8e8e8}
+  #mbox li.active{background:var(--navy);color:#fff}
+  #mbox li .fld{width:15px;height:13px;flex:none}
+  #mbox li .mname{flex:1}
+  #mbox li .mcount{color:#666;font-size:11px}
+  #mbox li.active .mcount{color:#c8d0ff}
+
+  .rightcol{display:flex;flex-direction:column;gap:4px;min-height:0}
+
+  .mlist{flex:0 0 44%;min-height:120px}
+  .mcols{
+    display:grid;grid-template-columns:130px 1fr 74px;gap:8px;flex:none;
+    padding:2px 6px;background:#d4d0c8;border-bottom:1px solid var(--shadow);
+    font-size:11px;font-weight:700;
+  }
+  .mcols span:last-child{text-align:right}
+  #list{flex:1;overflow:auto;margin:0;padding:0;list-style:none}
+  #list .msg{
+    display:grid;grid-template-columns:130px 1fr 74px;gap:8px;
+    padding:1px 6px;font-size:11.5px;line-height:18px;
+    white-space:nowrap;cursor:default;user-select:none;
+  }
+  #list .msg:hover{background:#e8e8e8}
+  #list .msg.sel{background:var(--navy);color:#fff}
+  #list .msg.unread .from,#list .msg.unread .subj{font-weight:700}
+  #list .msg.unread .from::before{content:"\2022\00a0";color:var(--navy)}
+  #list .msg.sel.unread .from::before{color:#fff}
+  #list .from,#list .subj{overflow:hidden;text-overflow:ellipsis}
+  #list .date{text-align:right;color:#555}
+  #list .msg.sel .date{color:#d0d8ff}
+  #list .none{padding:12px 8px;color:#666;font-size:11.5px}
+
+  .reader{flex:1}
+  .headers{
+    flex:none;padding:7px 10px 8px;background:#f5f4ea;
+    border-bottom:1px solid var(--shadow);font-size:11.5px;
+  }
+  .hrow{display:flex;gap:8px;line-height:1.5}
+  .hlab{width:50px;flex:none;font-weight:700;color:#303030;text-align:right}
+  .hval{overflow:hidden;text-overflow:ellipsis;white-space:nowrap}
+  .msgbody{
+    flex:1;min-height:0;overflow:auto;padding:11px 14px;background:#fff;color:#111;
+    font:12.5px/1.55 "Courier New",Courier,monospace;white-space:pre-wrap;overflow-wrap:break-word;
+  }
+  .noselect{
+    flex:1;display:grid;place-items:center;background:#fff;color:#777;font-size:12px;
+  }
+
+  /* ---- status bar ---- */
+  .statusbar{
+    display:flex;align-items:stretch;gap:3px;flex:none;padding:2px 3px;
+    background:var(--face);border-top:1px solid #dfdfdf;
+  }
+  .statusbar .cell{
+    display:flex;align-items:center;padding:1px 7px;
+    border:1px solid;border-color:var(--shadow) #fff #fff var(--shadow);
+    font-size:11px;white-space:nowrap;
+  }
+  .statusbar .cell.grow{flex:1;overflow:hidden;text-overflow:ellipsis}
+  .statusbar a{
+    display:flex;align-items:center;padding:1px 7px;color:#000;text-decoration:none;
+    font-size:11px;border:1px solid transparent;
+  }
+  .statusbar a:hover{border-color:#fff var(--shadow) var(--shadow) #fff;background:#d2d2d2}
+
+  /* ---- compose window ---- */
+  .modal{
+    position:fixed;inset:0;z-index:50;display:grid;place-items:center;
+    background:rgba(0,0,0,.28);padding:16px;
+  }
+  .modal[hidden]{display:none}
+  .cwin{
+    display:flex;flex-direction:column;width:min(540px,100%);max-height:100%;
+    background:var(--face);border:2px solid;border-color:#dfdfdf var(--dark) var(--dark) #dfdfdf;
+    box-shadow:4px 4px 0 rgba(0,0,0,.35);
+  }
+  .cbody{padding:9px 10px 10px}
+  .crow{display:flex;align-items:center;gap:7px;margin-bottom:6px}
+  .crow label{width:54px;flex:none;font-size:11.5px;font-weight:700}
+  .crow input{
+    flex:1;min-width:0;padding:2px 5px;font:inherit;font-size:12px;
+    background:#fff;border:1px solid;border-color:var(--shadow) #fff #fff var(--shadow);
+    outline:none;
+  }
+  .crow input:focus{outline:1px solid var(--navy);outline-offset:-2px}
+  #cBody{
+    width:100%;height:180px;resize:vertical;padding:6px 7px;
+    font:12.5px/1.5 "Courier New",Courier,monospace;
+    border:1px solid;border-color:var(--shadow) #fff #fff var(--shadow);outline:none;
+  }
+  #cBody:focus{outline:1px solid var(--navy);outline-offset:-2px}
+  .cfoot{display:flex;justify-content:flex-end;gap:6px;margin-top:8px}
+  .cfoot button{
+    padding:3px 16px;background:var(--face);font:inherit;font-size:12px;
+    border:1px solid;border-color:#fff var(--shadow) var(--shadow) #fff;cursor:pointer;
+  }
+  .cfoot button:active{border-color:var(--shadow) #fff #fff var(--shadow)}
+  .cfoot button:focus-visible{outline:1px dotted #000;outline-offset:-3px}
+  .cerr{margin:-2px 0 6px 61px;color:#a00000;font-size:11px;min-height:14px}
+
+  @media (max-width:720px){
+    body{padding:0}
+    .app{width:100%;height:100vh;height:100dvh;border:0;box-shadow:none}
+    .body{grid-template-columns:140px 1fr}
+    .mcols,#list .msg{grid-template-columns:104px 1fr 56px;gap:6px}
+    #list .msg,#list .from,#list .subj{font-size:11px}
+    .conn{display:none}
+    .tb span{display:none}
+    .tb{padding:5px 7px}
+  }
+</style>
+</head>
+<body>
+<div class="app">
+  <div class="titlebar">
+    <span class="ticon" aria-hidden="true">
+      <svg viewBox="0 0 16 16"><rect x="1" y="3" width="14" height="10" fill="#f5d76e" stroke="#7a6a20"/><path d="M1 3.5l7 5 7-5" fill="none" stroke="#7a6a20"/></svg>
+    </span>
+    <span class="ttitle" id="ttitle">Eudora Pro 3.0.1</span>
+    <span class="tbtns" aria-hidden="true"><span>_</span><span>&#9633;</span><span>&#10005;</span></span>
+  </div>
+
+  <div class="menubar" aria-hidden="true">
+    <span>File</span><span>Edit</span><span>Mailbox</span><span>Message</span>
+    <span>Transfer</span><span>Special</span><span>Tools</span><span>Window</span><span>Help</span>
+  </div>
+
+  <div class="toolbar" role="toolbar" aria-label="Message actions">
+    <button class="tb" data-act="new">
+      <svg viewBox="0 0 16 16" aria-hidden="true"><rect x="1.5" y="3.5" width="13" height="9" rx=".5"/><path d="M2 4.2l6 4.2 6-4.2"/></svg>
+      <span>New</span>
+    </button>
+    <button class="tb" data-act="reply">
+      <svg viewBox="0 0 16 16" aria-hidden="true"><path d="M6 3.5L2.5 7 6 10.5"/><path d="M2.5 7h6.2c3 0 4.8 1.6 4.8 4.8v1.4"/></svg>
+      <span>Reply</span>
+    </button>
+    <button class="tb" data-act="forward">
+      <svg viewBox="0 0 16 16" aria-hidden="true"><path d="M10 3.5L13.5 7 10 10.5"/><path d="M13.5 7H7.3c-3 0-4.8 1.6-4.8 4.8v1.4"/></svg>
+      <span>Forward</span>
+    </button>
+    <span class="sep" aria-hidden="true"></span>
+    <button class="tb" data-act="delete">
+      <svg viewBox="0 0 16 16" aria-hidden="true"><path d="M2.5 4.5h11"/><path d="M5.5 4.5v-2h5v2"/><path d="M4.2 4.5l.8 9h6l.8-9"/><path d="M6.6 7v4.2M9.4 7v4.2"/></svg>
+      <span>Delete</span>
+    </button>
+    <span class="conn" id="conn">POP3: offline &middot; chiefnet.net</span>
+  </div>
+
+  <div class="body">
+    <div class="pane mailboxes">
+      <ul id="mbox"></ul>
+    </div>
+
+    <div class="rightcol">
+      <div class="pane mlist">
+        <div class="mcols" aria-hidden="true"><span>From</span><span>Subject</span><span>Date</span></div>
+        <ul id="list"></ul>
+      </div>
+
+      <div class="pane reader">
+        <div class="headers" id="headers"></div>
+        <div class="msgbody" id="body"></div>
+      </div>
+    </div>
+  </div>
+
+  <div class="statusbar">
+    <span class="cell grow" id="status">Ready</span>
+    <a href="index.html">&larr; hub</a>
+  </div>
+</div>
+
+<div class="modal" id="modal" hidden>
+  <div class="cwin" role="dialog" aria-modal="true" aria-label="Compose message">
+    <div class="titlebar"><span class="ttitle" id="ctitle">New Message</span>
+      <span class="tbtns"><span id="cClose" role="button" tabindex="0" aria-label="Close">&#10005;</span></span>
+    </div>
+    <div class="cbody" id="cbody"></div>
+  </div>
+</div>
+
+<script>
+(function () {
+  "use strict";
+
+  var FOLDER = '<svg class="fld" viewBox="0 0 16 14" aria-hidden="true">' +
+    '<path d="M1 2.5h4.6l1.4 1.8H15v8.2H1z" fill="#e8c45a" stroke="#8a7420"/>' +
+    '<path d="M1 4.3h14" stroke="#8a7420"/></svg>';
+
+  var BOXES = [
+    { id: "in",    name: "In" },
+    { id: "out",   name: "Out" },
+    { id: "trash", name: "Trash" }
+  ];
+
+  var messages = [
+    {
+      id: "m1", box: "in", read: false,
+      from: "Alice Nakamura <alice@wave.net>",
+      to: "chief@chiefnet.net",
+      subject: "the modem still hates me",
+      date: "Mon, 18 Nov 1996 21:42:07 -0800",
+      short: "11/18",
+      body:
+"Chief,\n\n" +
+"The new 28.8 arrived and it is worse than the old one. It dials, screams\n" +
+"like a fax machine being unplugged, then drops the line at exactly 42\n" +
+"seconds. Every time. I have started timing it with the kitchen clock.\n\n" +
+"I tried the usual: unplugged everything, cleaned the phone jack, turned\n" +
+"the computer off and on again. The cat sat on the keyboard during attempt\n" +
+"six and that did not help either.\n\n" +
+"Any ideas? I am one bad evening away from going back to the 2400 baud.\n\n" +
+"Alice\n"
+    },
+    {
+      id: "m2", box: "in", read: false,
+      from: "ChiefNet Support <support@chiefnet.net>",
+      to: "chief@chiefnet.net",
+      subject: "Welcome to ChiefNet Online",
+      date: "Sun, 17 Nov 1996 09:05:12 -0800",
+      short: "11/17",
+      body:
+"Welcome to ChiefNet Online!\n\n" +
+"Your account is now active. Dial 555-0142 from any touch-tone phone,\n" +
+"log in as 'chief', and you are on the information superhighway.\n\n" +
+"Your introductory 10 free hours are good through the end of the month.\n" +
+"After that, evenings and weekends are $1.95 an hour. Please remember\n" +
+"to log off when you are done -- more than one customer has left the\n" +
+"modem running overnight and discovered a very exciting bill.\n\n" +
+"We are glad to have you aboard.\n\n" +
+"-- The ChiefNet staff\n" +
+"   \"The future is already dialing.\"\n"
+    },
+    {
+      id: "m3", box: "in", read: true,
+      from: "Dave Kowalski <dave.k@acme-mail.com>",
+      to: "chief@chiefnet.net",
+      subject: "Re: CD-ROM drive",
+      date: "Fri, 15 Nov 1996 14:28:44 -0800",
+      short: "11/15",
+      body:
+"Chief,\n\n" +
+"Four-speed is worth it. I got the quad-speed kit and it came with a\n" +
+"bundle: Encarta, Myst, and a disc of 3,000 clip-art images that I will\n" +
+"never use but cannot bring myself to throw away.\n\n" +
+"One warning: the install disk wants to change your AUTOEXEC.BAT and\n" +
+"CONFIG.SYS. Let it, but copy them first. I did not, and now my mouse\n" +
+"driver loads only when it feels like it.\n\n" +
+"Let me know how the new machine works out.\n\n" +
+"Dave\n"
+    },
+    {
+      id: "m4", box: "in", read: true,
+      from: "The Jellyfish List <jellyfish-request@reef.org>",
+      to: "jellyfish@reef.org",
+      subject: "[jellyfish] Re: aquarium salt levels",
+      date: "Thu, 14 Nov 1996 07:51:00 -0500",
+      short: "11/14",
+      body:
+"On Tue, 12 Nov 1996, somebody wrote:\n\n" +
+"> My tank has been cloudy for a week. Is it the salt?\n\n" +
+"Probably not the salt. Check the filter first, then the temperature.\n" +
+"Mine went cloudy in the summer and it turned out the heater had drifted\n" +
+"four degrees. A small change makes a big difference to a jellyfish.\n\n" +
+"Also: do not overfeed. I know. I know. Everyone knows. And yet.\n\n" +
+"- M.\n" +
+"_______________________________________________\n" +
+"Jellyfish mailing list -- to unsubscribe, write to\n" +
+"majordomo@reef.org with 'unsubscribe jellyfish' in the body.\n"
+    },
+    {
+      id: "m5", box: "out", read: true,
+      from: "Chief <chief@chiefnet.net>",
+      to: "Alice Nakamura <alice@wave.net>",
+      subject: "Re: the modem still hates me",
+      date: "Mon, 18 Nov 1996 22:10:31 -0800",
+      short: "11/18",
+      body:
+"Alice,\n\n" +
+"42 seconds is suspiciously exact. That is usually the handshake timing\n" +
+"out because of line noise, not the modem. Try dialing with a prefix that\n" +
+"disables call waiting: *70, then the number. If the screaming changes\n" +
+"pitch, we have learned something.\n\n" +
+"Also, is the phone cord the flat kind that came in the box? Swap it for\n" +
+"a real one. You would be amazed.\n\n" +
+"If it still fails, bring the modem over Saturday and we will put it on\n" +
+"my line. I have coffee and a spare 14.4 as a control group.\n\n" +
+"Chief\n"
+    },
+    {
+      id: "m6", box: "trash", read: true,
+      from: "SPEND$NOW <winner@bigcash.biz>",
+      to: "chief@chiefnet.net",
+      subject: "YOU ARE A WINNER!!!1!",
+      date: "Wed, 13 Nov 1996 03:12:55 -0800",
+      short: "11/13",
+      body:
+"CONGRATULATIONS!!!\n\n" +
+"You have been SELECTED as a GRAND PRIZE WINNER in the\n" +
+"1996 INTERNATIONAL EMAIL LOTTERY!\n\n" +
+"To claim your $1,000,000.00 (ONE MILLION DOLLARS), simply reply\n" +
+"with your full name, address, phone number, and the name of your\n" +
+"first pet. A processing fee of $49.95 may apply.\n\n" +
+"ACT NOW. This offer expires SOON.\n\n" +
+"---\n" +
+"(Editor's note: do not reply to this. Ever.)\n"
+    }
+  ];
+
+  var current = { box: "in", id: "m1" };
+  var statusNote = "";
+  var noteTimer = null;
+
+  var mboxEl   = document.getElementById("mbox");
+  var listEl   = document.getElementById("list");
+  var headEl   = document.getElementById("headers");
+  var bodyEl   = document.getElementById("body");
+  var statusEl = document.getElementById("status");
+  var titleEl  = document.getElementById("ttitle");
+  var modalEl  = document.getElementById("modal");
+  var cbodyEl  = document.getElementById("cbody");
+  var ctitleEl = document.getElementById("ctitle");
+  var connEl   = document.getElementById("conn");
+
+  function esc(s) {
+    return String(s).replace(/[&<>"']/g, function (c) {
+      return { "&": "&amp;", "<": "&lt;", ">": "&gt;", '"': "&quot;", "'": "&#39;" }[c];
+    });
+  }
+  function nameOf(m) { return m.from.split("<")[0].trim(); }
+  function boxName(id) {
+    for (var i = 0; i < BOXES.length; i++) if (BOXES[i].id === id) return BOXES[i].name;
+    return id;
+  }
+  function messagesIn(box) {
+    return messages.filter(function (m) { return m.box === box; });
+  }
+  function currentMessage() {
+    for (var i = 0; i < messages.length; i++) if (messages[i].id === current.id) return messages[i];
+    return null;
+  }
+
+  function note(text) {
+    statusNote = text;
+    renderStatus();
+    clearTimeout(noteTimer);
+    noteTimer = setTimeout(function () { statusNote = ""; renderStatus(); }, 2800);
+  }
+
+  /* ---------- rendering ---------- */
+
+  function renderMailboxes() {
+    mboxEl.innerHTML = BOXES.map(function (b) {
+      var all = messagesIn(b.id);
+      var unread = all.filter(function (m) { return !m.read; }).length;
+      return '<li data-box="' + b.id + '" class="' + (b.id === current.box ? "active" : "") + '"' +
+             ' tabindex="0" role="button" aria-pressed="' + (b.id === current.box) + '">' +
+             FOLDER + '<span class="mname">' + esc(b.name) + "</span>" +
+             '<span class="mcount">' + (unread ? unread + "/" : "") + all.length + "</span></li>";
+    }).join("");
+  }
+
+  function renderList() {
+    var rows = messagesIn(current.box);
+    if (!rows.length) {
+      listEl.innerHTML = '<li class="none">No messages in this mailbox.</li>';
+      return;
+    }
+    listEl.innerHTML = rows.map(function (m) {
+      var cls = "msg" + (m.read ? "" : " unread") + (m.id === current.id ? " sel" : "");
+      return '<li class="' + cls + '" data-id="' + m.id + '" tabindex="0">' +
+             '<span class="from">' + esc(nameOf(m)) + "</span>" +
+             '<span class="subj">' + esc(m.subject) + "</span>" +
+             '<span class="date">' + esc(m.short || "") + "</span></li>";
+    }).join("");
+  }
+
+  function renderMessage() {
+    var m = currentMessage();
+    if (!m || m.box !== current.box) {
+      headEl.innerHTML = "";
+      bodyEl.innerHTML = '<div class="noselect">No message selected.</div>';
+      return;
+    }
+    headEl.innerHTML =
+      '<div class="hrow"><span class="hlab">From:</span><span class="hval">' + esc(m.from) + "</span></div>" +
+      '<div class="hrow"><span class="hlab">To:</span><span class="hval">' + esc(m.to) + "</span></div>" +
+      '<div class="hrow"><span class="hlab">Subject:</span><span class="hval">' + esc(m.subject) + "</span></div>" +
+      '<div class="hrow"><span class="hlab">Date:</span><span class="hval">' + esc(m.date) + "</span></div>";
+    bodyEl.textContent = m.body;   // plain text, keeps the 1996 feel and avoids injection
+  }
+
+  function renderStatus() {
+    var total = messages.length;
+    var unread = messages.filter(function (m) { return !m.read && m.box !== "trash"; }).length;
+    statusEl.textContent = statusNote || (total + " messages, " + unread + " unread  \u00b7  Offline");
+  }
+
+  function renderAll() {
+    titleEl.textContent = "Eudora Pro 3.0.1 \u2014 [" + boxName(current.box) + "]";
+    renderMailboxes();
+    renderList();
+    renderMessage();
+    renderStatus();
+  }
+
+  /* ---------- selection ---------- */
+
+  function selectMessage(id) {
+    var m = null;
+    for (var i = 0; i < messages.length; i++) if (messages[i].id === id) m = messages[i];
+    if (!m) return;
+    current.id = id;
+    if (!m.read) {
+      m.read = true;
+      connEl.textContent = "POP3: offline \u00b7 chiefnet.net";
+    }
+    renderAll();
+  }
+
+  function selectBox(box, quiet) {
+    current.box = box;
+    var rows = messagesIn(box);
+    current.id = rows.length ? rows[0].id : null;
+    if (current.id) selectMessage(current.id);
+    else renderAll();
+    if (!quiet) note("Opened " + boxName(box) + ".");
+  }
+
+  /* ---------- actions ---------- */
+
+  function deleteMessage() {
+    var m = currentMessage();
+    if (!m) { note("No message selected."); return; }
+    var box = current.box;
+
+    if (m.box === "trash") {
+      messages = messages.filter(function (x) { return x !== m; });
+      note("Message deleted permanently.");
+    } else {
+      m.box = "trash";
+      m.read = true;
+      note("Message moved to Trash.");
+    }
+
+    var rows = messagesIn(box);
+    current.id = rows.length ? rows[0].id : null;
+    if (current.id) selectMessage(current.id);
+    else renderAll();
+  }
+
+  function formatDate(d) {
+    var days = ["Sun", "Mon", "Tue", "Wed", "Thu", "Fri", "Sat"];
+    var mons = ["Jan", "Feb", "Mar", "Apr", "May", "Jun", "Jul", "Aug", "Sep", "Oct", "Nov", "Dec"];
+    var hh = String(d.getHours()).padStart(2, "0");
+    var mm = String(d.getMinutes()).padStart(2, "0");
+    return days[d.getDay()] + ", " + d.getDate() + " " + mons[d.getMonth()] + " " +
+           d.getFullYear() + " " + hh + ":" + mm + ":00 -0800";
+  }
+
+  /* ---------- compose ---------- */
+
+  function closeCompose() {
+    modalEl.hidden = true;
+    cbodyEl.innerHTML = "";
+  }
+
+  function openCompose(kind) {
+    var m = currentMessage();
+    if ((kind === "reply" || kind === "forward") && !m) {
+      note("Select a message first.");
+      return;
+    }
+
+    var to = "", subject = "", body = "";
+    if (kind === "reply") {
+      to = m.from;
+      subject = /^re:/i.test(m.subject) ? m.subject : "Re: " + m.subject;
+      body = "\n\n--- " + m.from + " wrote ---\n" +
+        m.body.split("\n").map(function (line) { return "> " + line; }).join("\n");
+    } else if (kind === "forward") {
+      subject = "Fwd: " + m.subject;
+      body = "\n\n---------- Forwarded message ----------\n" +
+        "From: " + m.from + "\nTo: " + m.to + "\nDate: " + m.date +
+        "\nSubject: " + m.subject + "\n\n" + m.body;
+    }
+
+    ctitleEl.textContent = kind === "reply" ? "Reply" : kind === "forward" ? "Forward" : "New Message";
+    cbodyEl.innerHTML =
+      '<div class="crow"><label for="cTo">To:</label><input id="cTo" autocomplete="off" spellcheck="false"></div>' +
+      '<div class="crow"><label for="cSubj">Subject:</label><input id="cSubj" autocomplete="off" spellcheck="false"></div>' +
+      '<div class="cerr" id="cerr"></div>' +
+      '<textarea id="cBody" spellcheck="false"></textarea>' +
+      '<div class="cfoot"><button id="cSend">Send</button><button id="cCancel">Cancel</button></div>';
+
+    var toEl = cbodyEl.querySelector("#cTo");
+    var subjEl = cbodyEl.querySelector("#cSubj");
+    var textEl = cbodyEl.querySelector("#cBody");
+    var errEl = cbodyEl.querySelector("#cerr");
+
+    toEl.value = to;
+    subjEl.value = subject;
+    textEl.value = body;
+    modalEl.hidden = false;
+
+    // Reply starts in the body above the quoted text; new mail starts at "To".
+    if (body) {
+      textEl.focus();
+      textEl.setSelectionRange(0, 0);
+    } else {
+      toEl.focus();
+    }
+
+    function send() {
+      var toVal = toEl.value.trim();
+      if (!toVal) {
+        errEl.textContent = "Please enter at least one recipient.";
+        toEl.focus();
+        return;
+      }
+      var now = new Date();
+      var msg = {
+        id: "m" + Date.now(),
+        box: "out",
+        read: true,
+        from: "Chief <chief@chiefnet.net>",
+        to: toVal,
+        subject: subjEl.value.trim() || "(no subject)",
+        date: formatDate(now),
+        short: (now.getMonth() + 1) + "/" + now.getDate(),
+        body: textEl.value
+      };
+      messages.push(msg);
+      closeCompose();
+      current.box = "out";
+      current.id = msg.id;
+      renderAll();
+      note("Message queued for delivery.");
+    }
+
+    cbodyEl.querySelector("#cSend").addEventListener("click", send);
+    cbodyEl.querySelector("#cCancel").addEventListener("click", closeCompose);
+    textEl.addEventListener("keydown", function (e) {
+      if (e.key === "Enter" && (e.metaKey || e.ctrlKey)) { e.preventDefault(); send(); }
+    });
+  }
+
+  /* ---------- wiring ---------- */
+
+  mboxEl.addEventListener("click", function (e) {
+    var li = e.target.closest("li[data-box]");
+    if (li) selectBox(li.dataset.box);
+  });
+
+  mboxEl.addEventListener("keydown", function (e) {
+    if (e.key !== "Enter" && e.key !== " ") return;
+    var li = e.target.closest("li[data-box]");
+    if (li) { e.preventDefault(); selectBox(li.dataset.box); }
+  });
+
+  listEl.addEventListener("click", function (e) {
+    var li = e.target.closest("li[data-id]");
+    if (li) selectMessage(li.dataset.id);
+  });
+
+  listEl.addEventListener("keydown", function (e) {
+    if (e.key !== "Enter" && e.key !== " ") return;
+    var li = e.target.closest("li[data-id]");
+    if (li) { e.preventDefault(); selectMessage(li.dataset.id); }
+  });
+
+  document.querySelector(".toolbar").addEventListener("click", function (e) {
+    var btn = e.target.closest("button[data-act]");
+    if (!btn) return;
+    var act = btn.dataset.act;
+    if (act === "delete") deleteMessage();
+    else openCompose(act);
+  });
+
+  modalEl.addEventListener("click", function (e) {
+    if (e.target === modalEl) closeCompose();
+  });
+
+  document.getElementById("cClose").addEventListener("click", closeCompose);
+  document.getElementById("cClose").addEventListener("keydown", function (e) {
+    if (e.key === "Enter" || e.key === " ") { e.preventDefault(); closeCompose(); }
+  });
+
+  document.addEventListener("keydown", function (e) {
+    if (e.key === "Escape" && !modalEl.hidden) closeCompose();
+  });
+
+  /* ---------- boot ---------- */
+  renderAll();
+})();
+</script>
+</body>
+</html>

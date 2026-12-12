@@ -1,0 +1,863 @@
+<!doctype html>
+<html lang="zh-CN">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width, initial-scale=1">
+<title>Coach — 训练与恢复</title>
+<style>
+  :root{
+    --bg:#0a1220; --panel:#101c30; --line:#1e3050; --ink:#eaf2ff; --dim:#8ea2c0;
+    --accent:#4fd1c5; --warm:#f6c96b; --hot:#ef767a;
+  }
+  *{box-sizing:border-box}
+  body{
+    margin:0;background:radial-gradient(1000px 600px at 10% -10%,#16305a 0,transparent 60%),var(--bg);
+    color:var(--ink);font:16px/1.6 "PingFang SC","Hiragino Sans GB","Microsoft YaHei",
+      -apple-system,BlinkMacSystemFont,"Segoe UI",Roboto,sans-serif;min-height:100vh;
+  }
+  .wrap{max-width:1040px;margin:0 auto;padding:44px 22px 70px}
+  header{display:flex;justify-content:space-between;align-items:baseline;gap:14px;flex-wrap:wrap;margin-bottom:6px}
+  h1{font-size:clamp(26px,3.6vw,38px);margin:0;letter-spacing:-.02em}
+  h1 span{color:var(--accent)}
+  .sub{color:var(--dim);margin:0 0 30px;font-size:14px}
+  a.back{color:var(--dim);font-size:13px;text-decoration:none;border-bottom:1px dotted var(--line)}
+  a.back:hover{color:var(--accent)}
+
+  .cards{display:grid;gap:16px;grid-template-columns:repeat(auto-fit,minmax(165px,1fr));margin-bottom:26px}
+  .stat{background:var(--panel);border:1px solid var(--line);border-radius:16px;padding:18px}
+  .stat .k{font-size:12px;letter-spacing:.12em;text-transform:uppercase;color:var(--dim)}
+  .stat .v{font-size:32px;font-weight:800;margin-top:6px;letter-spacing:-.02em}
+  .stat .v small{font-size:14px;font-weight:600;color:var(--dim);margin-left:4px}
+
+  .panel{background:var(--panel);border:1px solid var(--line);border-radius:16px;padding:20px;margin-bottom:20px}
+  .panel h2{font-size:16px;margin:0 0 14px;letter-spacing:.04em;color:var(--dim);text-transform:uppercase;font-weight:700}
+
+  .bars{display:flex;align-items:flex-end;gap:8px;height:120px}
+  .bar{flex:1;display:flex;flex-direction:column;justify-content:flex-end;gap:6px;text-align:center}
+  .bar i{display:block;background:linear-gradient(180deg,var(--accent),#2b8f86);border-radius:6px 6px 3px 3px;min-height:3px}
+  .bar b{font-size:11px;color:var(--dim);font-weight:500}
+
+  .rows{list-style:none;margin:0;padding:0}
+  .rows li{display:grid;grid-template-columns:96px 1fr auto auto;gap:12px;align-items:center;
+    padding:11px 0;border-bottom:1px solid var(--line);font-size:14px}
+  .rows li:last-child{border-bottom:none}
+  .rows .d{color:var(--dim);font-size:13px}
+  .rows .k{font-weight:600}
+  .rows .m{color:var(--dim);font-variant-numeric:tabular-nums}
+  .rows .km{color:var(--accent);font-variant-numeric:tabular-nums;min-width:64px;text-align:right}
+
+  .note{background:#132a44;border:1px dashed var(--line);border-radius:14px;padding:16px 18px;color:var(--dim);font-size:14px}
+  .note b{color:var(--warm)}
+  .coach-loading{display:flex;align-items:center;gap:10px;color:var(--dim)}
+  .coach-loading::before{content:"";width:14px;height:14px;border:2px solid var(--line);border-top-color:var(--accent);border-radius:50%;animation:spin 1s linear infinite}
+  @keyframes spin{to{transform:rotate(360deg)}}
+  .coach-actions{margin-top:12px;display:flex;gap:10px;align-items:center;flex-wrap:wrap}
+  .coach-actions button{background:#0c1727;border:1px solid var(--line);color:var(--ink);padding:6px 12px;border-radius:8px;cursor:pointer;font-size:13px}
+  .coach-actions button:hover{border-color:var(--accent);color:var(--accent)}
+  .coach-fail{color:var(--warm);font-size:12px}
+  .empty{color:var(--dim);font-size:14px}
+  code{background:#0c1727;padding:2px 6px;border-radius:5px;font-size:13px;color:var(--accent)}
+
+  /* ── recovery / readiness ───────────────────────────── */
+  .ready{margin-bottom:20px}
+  .readyTop{display:flex;gap:24px;align-items:center;flex-wrap:wrap}
+  .ringWrap{position:relative;flex:0 0 auto}
+  .ring{width:136px;height:136px;border-radius:50%;display:grid;place-items:center;
+    transition:background .6s ease,box-shadow .6s ease}
+  .ring.unhealthy{box-shadow:0 0 0 4px rgba(239,118,122,.15),0 0 28px rgba(239,118,122,.35);
+    animation:pulseRed 1.6s ease-in-out infinite}
+  @keyframes pulseRed{0%,100%{box-shadow:0 0 0 4px rgba(239,118,122,.12),0 0 24px rgba(239,118,122,.28)}
+    50%{box-shadow:0 0 0 8px rgba(239,118,122,.20),0 0 36px rgba(239,118,122,.48)}}
+  .ringin{width:106px;height:106px;border-radius:50%;background:var(--panel);display:grid;
+    place-items:center;text-align:center;line-height:1.1}
+  .ringin b{font-size:38px;font-weight:800;letter-spacing:-.04em;font-variant-numeric:tabular-nums}
+  .ringin small{display:block;font-size:11px;letter-spacing:.14em;color:var(--dim);margin-top:4px}
+  .mascot{position:absolute;right:-6px;bottom:-6px;width:46px;height:46px;border-radius:50%;
+    background:var(--panel);border:2px solid var(--line);display:grid;place-items:center;
+    font-size:26px;transition:transform .3s ease,border-color .3s ease}
+  .mascot.happy{animation:bounce 1.4s ease-in-out infinite;border-color:#4fd1c5}
+  .mascot.ok{animation:breathe 2.4s ease-in-out infinite;border-color:#8fd6a0}
+  .mascot.tired{animation:sway 2.8s ease-in-out infinite;border-color:var(--warm)}
+  .mascot.rest{animation:shiver .7s ease-in-out infinite;border-color:var(--hot)}
+  @keyframes bounce{0%,100%{transform:translateY(0)}50%{transform:translateY(-6px)}}
+  @keyframes breathe{0%,100%{transform:scale(1)}50%{transform:scale(1.08)}}
+  @keyframes sway{0%,100%{transform:rotate(-6deg)}50%{transform:rotate(6deg)}}
+  @keyframes shiver{0%,100%{transform:translateX(0)}25%{transform:translateX(-2px)}75%{transform:translateX(2px)}}
+  .readyText{flex:1;min-width:230px}
+  .readyText .verdict{font-size:22px;font-weight:750;letter-spacing:-.01em}
+  .readyText .advice{margin:6px 0 0;color:var(--dim);font-size:14px}
+  .readyText .advice b{color:var(--ink)}
+  .signals{display:grid;gap:10px;grid-template-columns:repeat(auto-fit,minmax(140px,1fr));margin-top:20px}
+  .sig{background:#0c1727;border:1px solid var(--line);border-radius:12px;padding:12px 14px}
+  .sig .k{font-size:11px;letter-spacing:.1em;text-transform:uppercase;color:var(--dim)}
+  .sig .v{font-size:19px;font-weight:700;margin-top:3px;font-variant-numeric:tabular-nums}
+  .sig .n{font-size:12px;color:var(--dim);margin-top:2px}
+  .sig.warn{border-color:#6b3a3d}
+  .sig.warn .v{color:var(--hot)}
+  .sig.ok .v{color:var(--accent)}
+  .sig.mute .v{color:var(--dim)}
+  .strip{position:relative;display:flex;gap:5px;align-items:flex-end;height:56px}
+  .strip i{flex:1;border-radius:4px 4px 2px 2px;min-height:3px;background:#2b8f86}
+  .strip i.short{background:var(--warm)}
+  .strip i.none{background:#16283f}
+  .strip .rule{position:absolute;left:0;right:0;bottom:0;border-top:1px dashed #2b4368;pointer-events:none}
+  .strip .legend{position:absolute;right:0;bottom:0;font-size:11px;color:var(--dim);transform:translateY(-2px)}
+
+  /* ── workout rows → detail sheet ────────────────────── */
+  .rows li{cursor:pointer;border-radius:8px;transition:background .15s}
+  .rows li:hover{background:#14243c}
+  .rows .go{color:var(--dim);font-size:18px;line-height:1}
+  .overlay{position:fixed;inset:0;z-index:50;background:rgba(4,10,20,.74);display:flex;
+    align-items:flex-end;justify-content:center;-webkit-backdrop-filter:blur(3px);backdrop-filter:blur(3px)}
+  .overlay[hidden]{display:none}
+  .sheet{background:var(--panel);border:1px solid var(--line);border-radius:20px 20px 0 0;
+    width:100%;max-width:640px;max-height:90vh;overflow:auto;padding:22px 22px 30px;
+    animation:up .22s ease-out}
+  @keyframes up{from{transform:translateY(24px);opacity:.4}to{transform:none;opacity:1}}
+  .sheet h3{margin:0 0 2px;font-size:20px}
+  .sheet .when{color:var(--dim);font-size:13px;margin-bottom:16px}
+  .sheet .close{float:right;background:#0c1727;border:1px solid var(--line);color:var(--dim);
+    width:32px;height:32px;border-radius:50%;font-size:16px;cursor:pointer;line-height:1}
+  .grid2{display:grid;gap:10px;grid-template-columns:repeat(auto-fit,minmax(120px,1fr));margin-bottom:18px}
+  .cell{background:#0c1727;border:1px solid var(--line);border-radius:12px;padding:11px 13px}
+  .cell .k{font-size:11px;letter-spacing:.1em;text-transform:uppercase;color:var(--dim)}
+  .cell .v{font-size:20px;font-weight:700;font-variant-numeric:tabular-nums;margin-top:2px}
+  .cell .v small{font-size:12px;font-weight:500;color:var(--dim);margin-left:3px}
+  .sect{font-size:12px;letter-spacing:.12em;text-transform:uppercase;color:var(--dim);
+    font-weight:700;margin:20px 0 10px}
+  .zbar{display:flex;height:16px;border-radius:8px;overflow:hidden;background:#0c1727}
+  .zbar i{display:block;height:100%}
+  .zlist{display:grid;gap:6px;margin-top:12px;font-size:13px}
+  .zrow{display:grid;grid-template-columns:74px 1fr auto;gap:10px;align-items:center;color:var(--dim)}
+  .zrow b{color:var(--ink);font-weight:600}
+  .zrow b em, .zrow .min em{display:block;font-style:normal;font-size:11px;color:var(--dim);font-weight:400}
+  .zrow .bar{height:7px;border-radius:4px;background:#0c1727;overflow:hidden}
+  .zrow .bar i{display:block;height:100%}
+  .zrow .min{font-variant-numeric:tabular-nums;color:var(--ink);min-width:58px;text-align:right}
+  .src{color:var(--dim);font-size:12px;margin-top:18px}
+  .exlist{list-style:none;margin:0;padding:0;font-size:14px}
+  .exlist li{display:flex;justify-content:space-between;gap:12px;padding:9px 0;
+    border-bottom:1px solid var(--line)}
+  .exlist li:last-child{border-bottom:none}
+  .exlist .nm{color:var(--ink)}
+  .exlist .nm em{color:var(--dim);font-style:normal;font-size:12px;display:block}
+  .exlist .num{color:var(--accent);font-variant-numeric:tabular-nums;white-space:nowrap}
+
+  @media(min-width:620px){.overlay{align-items:center;padding:26px}.sheet{border-radius:20px}}
+  @media(max-width:560px){
+    .wrap{padding:26px 16px 60px}
+    .ring{width:118px;height:118px}
+    .ringin{width:92px;height:92px}
+    .ringin b{font-size:32px}
+    .mascot{width:38px;height:38px;font-size:22px;right:-4px;bottom:-4px}
+    .rows li{grid-template-columns:54px 1fr auto;column-gap:8px;row-gap:2px}
+    .rows .d{grid-row:1;grid-column:1}
+    .rows .k{grid-row:1;grid-column:2}
+    .rows .km{grid-row:1;grid-column:3}
+    .rows .m{grid-row:2;grid-column:2/4;font-size:12px}
+    .rows .go{display:none}
+  }
+</style>
+</head>
+<body>
+<div class="wrap">
+  <header>
+    <h1>Coach <span>训练与恢复</span></h1>
+    <div style="display:flex;gap:16px">
+      <a class="back" href="lift.html">＋ 记录训练</a>
+      <a class="back" href="../index.html">← hub</a>
+    </div>
+  </header>
+  <p class="sub" id="stamp">正在读取 workouts.json…</p>
+
+  <div class="panel ready">
+    <h2>恢复状态 · 今天</h2>
+    <div class="readyTop">
+      <div class="ringWrap">
+        <div class="ring" id="readyRing">
+          <div class="ringin"><b id="readyScore">—</b><small>恢复分</small></div>
+        </div>
+        <div class="mascot" id="mascot" title="训练小助手">🏃</div>
+      </div>
+      <div class="readyText">
+        <div class="verdict" id="readyVerdict">正在计算…</div>
+        <p class="advice" id="readyAdvice">正在读你的睡眠、夜间心率和最近训练量。</p>
+      </div>
+    </div>
+    <div class="signals" id="readySignals"></div>
+    <div id="sleepBlock">
+      <div class="sect" style="margin:18px 0 8px">最近 14 晚睡眠 <span style="text-transform:none;letter-spacing:0;font-weight:400">· 柱高＝小时，虚线是 7.5 小时</span></div>
+      <div class="strip" id="sleepStrip"></div>
+    </div>
+    <p class="empty" id="readyNotes" style="margin:14px 0 0"></p>
+  </div>
+
+  <div class="cards">
+    <div class="stat"><div class="k">本周训练</div><div class="v" id="thisWeek">—<small>次</small></div></div>
+    <div class="stat"><div class="k">本周时长</div><div class="v" id="thisMin">—<small>分钟</small></div></div>
+    <div class="stat"><div class="k">本周距离</div><div class="v" id="thisKm">—<small>公里</small></div></div>
+    <div class="stat"><div class="k">本周力量</div><div class="v" id="thisStrength">—<small>次</small></div></div>
+    <div class="stat"><div class="k">连续训练</div><div class="v" id="streak">—<small>周</small></div></div>
+  </div>
+
+  <div class="panel">
+    <h2>最近 12 周</h2>
+    <div class="bars" id="bars"></div>
+  </div>
+
+  <div class="panel">
+    <h2>最近训练</h2>
+    <ul class="rows" id="rows"></ul>
+    <p class="empty" id="empty" hidden>还没有数据。</p>
+  </div>
+
+  <div class="panel">
+    <h2>教练点评</h2>
+    <div class="note" id="coach">
+      <b>还差最后一步。</b> 页面已经有数据了，但真正的 AI 点评要等训练数据接进来之后再写。
+    </div>
+  </div></div>
+
+<div class="overlay" id="overlay" hidden>
+  <div class="sheet" id="sheet"></div>
+</div>
+
+<script>
+  const DEMO = {
+    generated: "demo",
+    count: 6,
+    workouts: [
+      { date:"2026-12-03T07:10:00+08:00", kind:"跑步", minutes:32, km:5.1, kcal:310, pace:6.3, source:"Suunto" },
+      { date:"2026-12-02T19:05:00+08:00", kind:"力量训练", minutes:45, km:0, kcal:260, pace:null, source:"Suunto" },
+      { date:"2026-12-01T06:55:00+08:00", kind:"跑步", minutes:28, km:4.4, kcal:270, pace:6.4, source:"Suunto" },
+      { date:"2026-11-29T09:30:00+08:00", kind:"徒步", minutes:96, km:7.8, kcal:520, pace:12.3, source:"Suunto" },
+      { date:"2026-11-27T18:40:00+08:00", kind:"力量训练", minutes:50, km:0, kcal:280, pace:null, source:"Suunto" },
+      { date:"2026-11-26T07:00:00+08:00", kind:"跑步", minutes:35, km:5.6, kcal:340, pace:6.25, source:"Suunto" }
+    ]
+  };
+  DEMO.weeks = [{ week:"2026-11-23", minutes:126, km:10.0, sessions:3 },
+                { week:"2026-11-30", minutes:105, km:9.5, sessions:3 }];
+
+  function weekStart(d){
+    const x = new Date(d); const day = (x.getDay() + 6) % 7;
+    x.setDate(x.getDate() - day); x.setHours(0,0,0,0);
+    return x.toISOString().slice(0,10);
+  }
+
+  function isStrength(k){
+    return /力量|HIIT|核心|瑜伽|Pilates|拉伸/.test(k || "");
+  }
+
+  function dayKey(d){ return String(d).slice(0,10); }
+
+  function loadLegacy(){
+    try { return JSON.parse(localStorage.getItem("coach.log") || "[]"); } catch(e) { return []; }
+  }
+
+  function loadLiftLocal(){
+    try { return JSON.parse(localStorage.getItem("coach.lift") || "[]"); } catch(e) { return []; }
+  }
+
+  function loadLiftRemote(){
+    return fetch("/api/lift", { cache: "no-store" })
+      .then(r => r.ok ? r.json() : null)
+      .then(d => (d && Array.isArray(d.sessions)) ? d.sessions : null)
+      .catch(() => null);
+  }
+
+  function loadSuunto(){
+    return fetch("suunto.json", { cache: "no-store" })
+      .then(r => r.ok ? r.json() : null)
+      .then(d => (d && Array.isArray(d.days) && d.days.length) ? d : null)
+      .catch(() => null);
+  }
+
+  function liftWorkouts(sessions){
+    return sessions.filter(s => s && s.date).map(s => ({
+      date: s.date,
+      kind: "力量",
+      minutes: s.minutes || 30,
+      km: 0,
+      kcal: 0,
+      pace: null,
+      source: "手动记录",
+      lift: true,
+      volume: s.volume || 0,
+      sets: s.sets || (s.entries || []).reduce((n,e)=> n + (e.sets||0), 0),
+      parts: s.parts || [],
+      entries: s.entries || []
+    }));
+  }
+
+  // Watch and phone both record strength on the same day: keep the hand-logged one.
+  function mergeManual(data, manual){
+    if(!manual.length) return;
+    const manualDays = new Set();
+    manual.forEach(w => { if(isStrength(w.kind)) manualDays.add(dayKey(w.date)); });
+    const merged = data.workouts.concat(manual).sort((a,b) => a.date < b.date ? -1 : 1);
+    data.workouts = merged.filter(w =>
+      w.source === "手动记录" || !(isStrength(w.kind) && manualDays.has(dayKey(w.date)))
+    );
+    data.weeks = rebuildWeeks(data.workouts);
+    data.manual = manual.length;
+
+    const wk = weekStart(new Date());
+    const weekManual = manual.filter(w => isStrength(w.kind) && weekStart(w.date) === wk);
+    data.liftSets = weekManual.reduce((n,w) => n + (w.sets || 0), 0);
+    data.liftVolume = weekManual.reduce((n,w) => n + (w.volume || 0), 0);
+  }
+
+  function rebuildWeeks(list){
+    const weeks = {};
+    list.forEach(w => {
+      const k = weekStart(w.date);
+      const slot = weeks[k] || (weeks[k] = { week:k, minutes:0, km:0, sessions:0 });
+      slot.minutes = Math.round((slot.minutes + w.minutes) * 10) / 10;
+      slot.km = Math.round((slot.km + w.km) * 100) / 100;
+      slot.sessions += 1;
+    });
+    return Object.values(weeks).sort((a,b)=> a.week < b.week ? -1 : 1).slice(-12);
+  }
+
+  const ZONE_W = [1, 2, 3, 5, 8];
+  const ZONE_LABEL = ["Z1 · 热身", "Z2 · 轻松", "Z3 · 有氧", "Z4 · 阈值", "Z5 · 极限"];
+  const ZONE_COLOR = ["#4b7fb5", "#4fd1c5", "#f6c96b", "#f0913d", "#ef767a"];
+
+  // How hard a session was, in "load points": zone minutes weighted by intensity.
+  function zoneLoad(w){
+    if(w.zones && w.zones.length === 5) return w.zones.reduce((s,m,i)=> s + m*ZONE_W[i], 0);
+    return (w.minutes || 0) * 1.4;
+  }
+
+  function daysAgo(dateStr){
+    const a = new Date(dateStr); a.setHours(0,0,0,0);
+    const b = new Date(); b.setHours(0,0,0,0);
+    return Math.round((b - a) / 864e5);
+  }
+
+  function relHours(h){
+    if(h < 1) return "刚刚";
+    if(h < 24) return Math.round(h) + " 小时";
+    const d = Math.round(h / 24);
+    return d + " 天";
+  }
+
+  // ── readiness: the watch's own recovery balance, plus sleep, HRV, load ──
+  function median(list){
+    const v = list.filter(x => x != null).slice().sort((a,b)=> a-b);
+    return v.length ? v[Math.floor(v.length / 2)] : null;
+  }
+
+  function readiness(data, ws, suunto){
+    const out = { signals: [], notes: [] };
+    const now = Date.now();
+    const loadIn = (a, b) => ws
+      .filter(w => { const t = (now - new Date(w.date).getTime()) / 864e5; return t >= a && t < b; })
+      .reduce((s,w) => s + zoneLoad(w), 0);
+
+    const load7 = loadIn(0, 7), prev28 = loadIn(7, 35) / 4;
+    const ratio = prev28 > 5 ? load7 / prev28 : null;
+
+    const last = ws[0];
+    let hoursSince = null, recovery = 0;
+    if(last){
+      hoursSince = (now - new Date(last.date).getTime()) / 36e5;
+      recovery = Math.max(4, Math.min(72, Math.round(zoneLoad(last) / 9 + 4)));
+    }
+    out.hoursSince = hoursSince;
+    out.recovery = recovery;
+
+    // ── Suunto export: sleep, HRV, lowest night HR, recovery balance ──
+    const sDays = (suunto && suunto.days) || [];
+    const lastRec = [...sDays].reverse().find(d => d.recovery != null);
+    const lastSleep = [...sDays].reverse().find(d => d.sleep != null);
+    const lastHrv = [...sDays].reverse().find(d => d.hrv != null);
+    const lastHrMin = [...sDays].reverse().find(d => d.hrMin != null);
+    const hrvBase = median(sDays.filter(d => d.hrv != null).slice(-60).map(d => d.hrv));
+    const hrBase = median(sDays.filter(d => d.hrMin != null).slice(-60).map(d => d.hrMin));
+    const useWatch = !!(lastRec && daysAgo(lastRec.date) <= 3);
+
+    let sleepDelta = null, hrDelta = null, hrvDelta = null;
+
+    // The watch's morning balance already weighs sleep, HRV and load, so it is
+    // the score; the pieces below explain why it looks that way.
+    let score = useWatch ? lastRec.recovery : 72;
+
+    // sleep
+    if(lastSleep && daysAgo(lastSleep.date) <= 3){
+      sleepDelta = lastSleep.sleep - 7.5;
+      if(!useWatch) score += Math.max(-20, Math.min(14, (lastSleep.sleep - 8) * 7));
+      out.signals.push({ k:"睡眠", v: lastSleep.sleep.toFixed(1) + " 小时",
+        note: `深睡 ${(lastSleep.deep || 0).toFixed(1)} · 质量 ${Math.round((lastSleep.quality || 0) * 100)}`,
+        tone: sleepDelta <= -0.5 ? "warn" : "ok" });
+    } else {
+      out.signals.push({ k:"睡眠", v:"—", note:"没有记录", tone:"mute" });
+    }
+
+    // HRV
+    if(lastHrv && hrvBase && daysAgo(lastHrv.date) <= 4){
+      hrvDelta = lastHrv.hrv - hrvBase;
+      if(!useWatch) score -= Math.max(-10, Math.min(20, hrvDelta * 0.8));
+      out.signals.push({ k:"HRV", v: lastHrv.hrv + " ms",
+        note: hrvDelta <= -4 ? `比平时低 ${Math.abs(Math.round(hrvDelta))}` : `平时 ${Math.round(hrvBase)}`,
+        tone: hrvDelta <= -4 ? "warn" : "ok" });
+    } else {
+      out.signals.push({ k:"HRV", v:"—", note:"手表没记", tone:"mute" });
+    }
+
+    // lowest heart rate while asleep
+    if(lastHrMin && hrBase && daysAgo(lastHrMin.date) <= 4){
+      hrDelta = lastHrMin.hrMin - hrBase;
+      if(!useWatch) score -= Math.max(-12, Math.min(26, hrDelta * 4.5));
+      out.signals.push({ k:"夜间最低心率", v: lastHrMin.hrMin + " bpm",
+        note: hrDelta >= 3 ? `比平时高 ${hrDelta}` : hrDelta <= -2 ? "比平时低" : `平时 ${hrBase}`,
+        tone: hrDelta >= 3 ? "warn" : "ok" });
+    } else {
+      out.signals.push({ k:"夜间心率", v:"—", note:"没有记录", tone:"mute" });
+    }
+
+    // training load: last 7 days against the four weeks before
+    if(ratio != null){
+      if(!useWatch){
+        if(ratio > 1.35) score -= Math.min(22, (ratio - 1.35) * 40);
+        if(ratio < 0.55) score += 8;
+      }
+      out.signals.push({ k:"7 天负荷", v: Math.round(load7),
+        note: ratio > 1.35 ? `比平时多 ${Math.round((ratio-1)*100)}%`
+            : ratio < 0.55 ? "比平时轻" : "和平时差不多",
+        tone: ratio > 1.35 ? "warn" : "ok" });
+    } else {
+      out.signals.push({ k:"7 天负荷", v: Math.round(load7), note:"还没有基线", tone:"mute" });
+    }
+
+    // three days in a row without a break, and recovery still owed
+    const recent = new Set(ws.filter(w => { const d = daysAgo(w.date); return d >= 0 && d <= 2; })
+      .map(w => dayKey(w.date)));
+    if(!useWatch && recent.size >= 3) score -= 10;
+
+    if(last){
+      if(!useWatch && hoursSince < recovery) score -= 8 * (1 - hoursSince / recovery);
+      const left = recovery - hoursSince;
+      out.signals.push({ k:"上次训练", v: last.kind + " · " + (hoursSince < 1 ? "刚开始" : relHours(hoursSince) + "前"),
+        note: left > 1 ? `还要约 ${Math.round(left)} 小时恢复` : "已经恢复",
+        tone: left > 1 ? "warn" : "ok" });
+    }
+
+    score = Math.max(5, Math.min(98, Math.round(score)));
+    const band = score >= 80 ? "good" : score >= 60 ? "ok" : score >= 40 ? "low" : "rest";
+    out.score = score;
+    out.band = band;
+    out.verdict = { good:"恢复得很好", ok:"恢复得还可以", low:"有点疲劳", rest:"该休息了" }[band];
+    out.color = { good:"var(--accent)", ok:"#8fd6a0", low:"var(--warm)", rest:"var(--hot)" }[band];
+    out.base = { good:"今天可以正常练；想跑快一点、或者加一组力量，今天都撑得住。",
+                 ok:"正常训练没问题，但别把今天当测试日。",
+                 low:"今天轻一点：慢跑，或者力量只做低强度那部分。",
+                 rest:"今天就休息。散步、拉伸、早点睡，比硬练有用。" }[band];
+
+    const why = [];
+    if(sleepDelta != null && sleepDelta <= -0.5)
+      why.push(`昨晚睡了 ${lastSleep.sleep.toFixed(1)} 小时，比 7.5 小时的线少 ${Math.abs(sleepDelta).toFixed(1)} 小时`);
+    if(hrvDelta != null && hrvDelta <= -4)
+      why.push(`HRV ${lastHrv.hrv} ms，比平时的 ${Math.round(hrvBase)} 低`);
+    if(hrDelta != null && hrDelta >= 4)
+      why.push(`夜里最低心率 ${lastHrMin.hrMin}，比平时高 ${hrDelta}`);
+    if(ratio != null && ratio > 1.35)
+      why.push(`这 7 天的训练负荷比前四周平均多了 ${Math.round((ratio-1)*100)}%`);
+    if(ratio != null && ratio < 0.55) why.push("这 7 天比平时轻，身体有存货");
+    if(hoursSince != null && hoursSince < recovery)
+      why.push(`上一次训练${hoursSince < 1 ? "刚开始" : "在 " + relHours(hoursSince) + "前"}，估计还要 ${Math.round(recovery-hoursSince)} 小时才完全恢复`);
+    out.why = why;
+    out.advice = why.length ? out.base + " " + why.join("；") + "。" : out.base;
+
+    if(useWatch){
+      out.notes.push(`恢复分是手表自己的恢复余额：早上醒来时最高，一天下来会掉（${lastRec.date} 早上 ${lastRec.recovery}，当天最低 ${lastRec.low}）。`);
+      if(sleepDelta != null && sleepDelta <= -0.5)
+        out.notes.push("分高不代表睡够了——连着几天六个小时，手表照样给好看的分数，但身体不会白拿。");
+    } else if(suunto && sDays.length){
+      out.notes.push("手表的导出里有睡眠和恢复数据，但最近几天没有新记录，所以先用 Apple Health 的信号估算。");
+    }
+    return out;
+  }
+
+  function renderReadiness(data, ws, suunto){
+    const r = readiness(data, ws, suunto);
+    document.getElementById("readyScore").textContent = r.score;
+    document.getElementById("readyScore").style.color = r.color;
+    const deg = Math.round(r.score / 100 * 360);
+    const ring = document.getElementById("readyRing");
+    ring.style.background =
+      `conic-gradient(${r.color} 0deg ${deg}deg, #1e3050 ${deg}deg 360deg)`;
+    ring.classList.toggle("unhealthy", r.score < 60);
+    const mascot = document.getElementById("mascot");
+    const mood = {good:"happy", ok:"ok", low:"tired", rest:"rest"}[r.band];
+    mascot.className = "mascot " + mood;
+    mascot.textContent = {good:"🏃", ok:"🙂", low:"🥱", rest:"😵"}[r.band];
+    mascot.title = {good:"状态很好，冲！", ok:"正常训练", low:"有点累，轻一点", rest:"该休息了"}[r.band];
+    document.getElementById("readyVerdict").textContent = r.verdict;
+    document.getElementById("readyVerdict").style.color = r.color;
+    document.getElementById("readyAdvice").innerHTML = r.advice;
+    document.getElementById("readySignals").innerHTML = r.signals.map(s =>
+      `<div class="sig ${s.tone}"><div class="k">${s.k}</div><div class="v">${s.v}</div>
+       <div class="n">${s.note}</div></div>`).join("");
+    document.getElementById("readyNotes").textContent = r.notes.join(" ");
+
+    const block = document.getElementById("sleepBlock");
+    if(suunto && Array.isArray(suunto.days) && suunto.days.length){
+      const nights = suunto.days.filter(d => d.sleep != null).slice(-14);
+      const max = 10;
+      document.getElementById("sleepStrip").innerHTML =
+        `<span class="rule" style="bottom:75%"></span>` +
+        nights.map(d => {
+          const h = Math.max(3, Math.round(Math.min(d.sleep, max) / max * 100));
+          const cls = d.sleep < 7 ? "short" : "";
+          return `<i class="${cls}" style="height:${h}%" title="${d.date} · ${d.sleep.toFixed(1)} 小时 · 深睡 ${(d.deep || 0).toFixed(1)} · REM ${(d.rem || 0).toFixed(1)}"></i>`;
+        }).join("");
+      block.hidden = false;
+    } else {
+      block.hidden = true;
+    }
+    return r;
+  }
+
+  function renderDemoReady(){
+    document.getElementById("readyScore").textContent = "—";
+    document.getElementById("readyScore").style.color = "var(--dim)";
+    const ring = document.getElementById("readyRing");
+    ring.style.background = "conic-gradient(#1e3050 0deg 360deg)";
+    ring.classList.remove("unhealthy");
+    const mascot = document.getElementById("mascot");
+    mascot.className = "mascot";
+    mascot.textContent = "🤖";
+    mascot.title = "示例数据模式";
+    document.getElementById("readyVerdict").textContent = "示例数据";
+    document.getElementById("readyVerdict").style.color = "var(--dim)";
+    document.getElementById("readyAdvice").textContent =
+      "恢复分要用你自己的睡眠、夜间心率和训练量来算。导入 Apple Health 导出后，这里就会变成真的。";
+    document.getElementById("readySignals").innerHTML = "";
+    document.getElementById("readyNotes").textContent = "";
+    return { score: "—", verdict: "示例数据", base: "还没有真实数据。" };
+  }
+
+  // ── one workout, opened from the list ───────────────────────────────
+  let LAST = { data: null, ws: [] };
+
+  function vo2At(data, day){
+    const list = (data.vo2max || []).filter(v => v.date <= day);
+    return list.length ? list[list.length-1] : null;
+  }
+
+  function openWorkout(w, data){
+    const hm = data.hrMax || 190;
+    const when = new Date(w.date);
+    const p = n => String(n).padStart(2,"0");
+    const dayStr = `${when.getFullYear()}/${p(when.getMonth()+1)}/${p(when.getDate())}`;
+    const timeStr = `${p(when.getHours())}:${p(when.getMinutes())}`;
+
+    const cells = [];
+    const cell = (k, v, unit, cls) =>
+      cells.push(`<div class="cell"><div class="k">${k}</div>
+        <div class="v"${cls ? ` style="color:${cls}"` : ""}>${v}${unit ? `<small>${unit}</small>` : ""}</div></div>`);
+
+    if(w.km > 0) cell("距离", w.km.toFixed(2), "公里");
+    cell("时长", Math.round(w.minutes), "分钟");
+    if(w.pace) cell("平均配速", fmtPace(w.pace), "/公里");
+    if(w.lift){
+      cell("组数", w.sets || 0, "组");
+      if(w.volume) cell("总容量", fmtNum(w.volume), "kg");
+    }
+    if(w.avgHr) cell("平均心率", w.avgHr, "bpm");
+    if(w.maxHr) cell("最高心率", w.maxHr, "bpm");
+    if(w.kcal) cell("消耗", fmtNum(w.kcal), "千卡");
+    if(w.zones) cell("训练负荷", Math.round(zoneLoad(w)), "点");
+    const v = w.km > 0 ? vo2At(data, dayKey(w.date)) : null;
+    if(v) cell("VO₂ max", v.value, "mL/kg/min");
+
+    let zoneHtml = "";
+    if(w.zones){
+      const total = w.zones.reduce((a,b)=> a+b, 0) || 1;
+      const peak = Math.max(...w.zones, 1);
+      const edges = [0.6, 0.7, 0.8, 0.9].map(f => Math.round(hm * f));
+      const span = i => i === 0 ? `低于 ${edges[0]}`
+        : i === 4 ? `高于 ${edges[3]}`
+        : `${edges[i-1]}–${edges[i]}`;
+      const bar = w.zones.map((m,i) =>
+        `<i style="width:${(m/total*100).toFixed(1)}%;background:${ZONE_COLOR[i]}"></i>`).join("");
+      const rows = w.zones.map((m,i) => `<div class="zrow">
+          <b style="color:${ZONE_COLOR[i]}">${ZONE_LABEL[i]}<em>${span(i)} bpm</em></b>
+          <span class="bar"><i style="width:${(m/peak*100).toFixed(0)}%;background:${ZONE_COLOR[i]}"></i></span>
+          <span class="min">${Math.round(m)} 分<em>${Math.round(m/total*100)}%</em></span>
+        </div>`).join("");
+      zoneHtml = `<div class="sect">心率区间 · 共 ${Math.round(total)} 分钟</div>
+        <div class="zbar">${bar}</div><div class="zlist">${rows}</div>`;
+    } else if(!w.lift){
+      zoneHtml = `<div class="sect">心率区间</div>
+        <p class="empty">这次训练没有心率记录，所以画不出区间。</p>`;
+    }
+
+    let liftHtml = "";
+    if(w.lift && (w.entries || []).length){
+      liftHtml = `<div class="sect">动作</div><ul class="exlist">
+        ${w.entries.map(e => {
+          const volume = (e.kg || 0) * (e.reps || 0) * (e.sets || 0);
+          return `<li><span class="nm">${e.zh || e.ex}${e.en ? `<em>${e.en}</em>` : ""}</span>
+            <span class="num">${e.kg || 0} kg × ${e.reps || 0} 次 × ${e.sets || 0} 组
+            <em style="display:block;font-style:normal;color:var(--dim);font-size:12px">${fmtNum(volume)} kg</em></span></li>`;
+        }).join("")}
+      </ul>`;
+    }
+
+    const vo2line = v
+      ? `<p class="src">VO₂ max ${v.value}，最近一次测量在 ${v.date.replace(/-/g,"/")}。手表从 2024 年中就不再写这项数据了，所以它是旧的。</p>`
+      : "";
+
+    document.getElementById("sheet").innerHTML = `
+      <button class="close" id="sheetClose" aria-label="关闭">×</button>
+      <h3>${w.kind}${w.km > 1 ? " · " + w.km.toFixed(1) + " 公里" : ""}</h3>
+      <div class="when">${dayStr} ${timeStr}${w.lift ? " · 手动记录" : ""}</div>
+      <div class="grid2">${cells.join("")}</div>
+      ${zoneHtml}
+      ${liftHtml}
+      <div class="sect">说明</div>
+      <p class="src" style="margin:0">
+        ${w.zones ? `心率区间按最大心率 ${hm} bpm 划分（60 / 70 / 80 / 90%），区间里的分钟数是从这次训练的心率采样直接算的。训练负荷 = 各区间分钟数分别按 1 / 2 / 3 / 5 / 8 加权，越大说明这次越硬。` : ""}
+        ${w.lift ? "这条是用「记录训练」手动记的，容量 = 重量 × 次数 × 组数。" : ""}
+        ${w.source && !w.lift ? `数据来源：${w.source}。` : ""}
+      </p>
+      ${vo2line}
+    `;
+    document.getElementById("overlay").hidden = false;
+    document.getElementById("sheetClose").onclick = closeSheet;
+    document.getElementById("sheet").scrollTop = 0;
+  }
+
+  function closeSheet(){ document.getElementById("overlay").hidden = true; }
+
+  document.getElementById("overlay").addEventListener("click", e => {
+    if(e.target.id === "overlay") closeSheet();
+  });
+  document.addEventListener("keydown", e => { if(e.key === "Escape") closeSheet(); });
+
+  function render(data, isDemo){
+    const ws = data.workouts.slice().sort((a,b)=> a.date < b.date ? 1 : -1);
+    LAST = { data, ws };
+    const thisWeek = weekStart(new Date());
+    const week = ws.filter(w => weekStart(w.date) === thisWeek);
+
+    document.getElementById("thisWeek").innerHTML = `${week.length}<small>次</small>`;
+    document.getElementById("thisMin").innerHTML = `${Math.round(week.reduce((s,w)=>s+w.minutes,0))}<small>分钟</small>`;
+    document.getElementById("thisKm").innerHTML = `${(week.reduce((s,w)=>s+w.km,0)).toFixed(1)}<small>公里</small>`;
+
+    const target = 3;
+    const sWeek = week.filter(w => isStrength(w.kind)).length;
+    const sEl = document.getElementById("thisStrength");
+    sEl.innerHTML = `${sWeek}<small>/${target} 次</small>`;
+    sEl.style.color = sWeek >= target ? "var(--accent)" : "var(--warm)";
+
+    // streak: consecutive weeks with at least one session, counting back
+    let streak = 0, cursor = new Date(thisWeek);
+    const byWeek = new Set(ws.map(w => weekStart(w.date)));
+    while (byWeek.has(cursor.toISOString().slice(0,10))) { streak++; cursor.setDate(cursor.getDate()-7); }
+    document.getElementById("streak").innerHTML = `${streak}<small>周</small>`;
+
+    const weeks = (data.weeks || []).slice(-12);
+    const max = Math.max(1, ...weeks.map(w => w.minutes));
+    document.getElementById("bars").innerHTML = weeks.map(w => {
+      const h = Math.max(4, Math.round(w.minutes / max * 100));
+      const label = w.week.slice(5).replace("-", "/");
+      return `<div class="bar" title="${w.week} · ${w.minutes} 分钟 · ${w.sessions} 次">
+                <i style="height:${h}%"></i><b>${label}</b></div>`;
+    }).join("") || `<p class="empty">还没有周数据。</p>`;
+
+    document.getElementById("rows").innerHTML = ws.slice(0, 12).map((w, i) => {
+      const d = new Date(w.date);
+      const when = `${String(d.getMonth()+1).padStart(2,"0")}/${String(d.getDate()).padStart(2,"0")}`;
+      const pace = w.pace ? `${Math.floor(w.pace)}'${String(Math.round((w.pace%1)*60)).padStart(2,"0")}"` : "—";
+      const mid = w.lift
+        ? `${Math.round(w.minutes)} 分钟 · ${w.sets || 0} 组`
+        : `${Math.round(w.minutes)} 分钟 · ${pace}/km`;
+      const right = w.lift
+        ? (w.volume ? `${fmtNum(w.volume)} kg` : "—")
+        : (w.km ? w.km.toFixed(1)+" km" : "—");
+      return `<li data-i="${i}"><span class="d">${when}</span><span class="k">${w.kind}</span>
+              <span class="m">${mid}</span>
+              <span class="km">${right}</span><span class="go">›</span></li>`;
+    }).join("");
+    document.getElementById("empty").hidden = ws.length > 0;
+
+    document.getElementById("stamp").textContent = isDemo
+      ? "示例数据 —— 导入 Apple Health 导出后，这里会变成你自己的训练。"
+      : `训练来自 Apple Health 导出（生成于 ${data.generated}，${data.workouts.length} 条`
+        + (data.manual ? `，含 ${data.manual} 条手动记录` : "") + "）"
+        + (data.suunto ? ` · 睡眠与恢复来自 Suunto 导出（${data.suunto.firstDay} → ${data.suunto.lastDay}，${data.suunto.nights} 晚）` : "");
+
+    const ready = isDemo ? renderDemoReady() : renderReadiness(data, ws, data.suunto);
+    coachNote(ws, week, isDemo, data, ready, data.suunto);
+  }
+
+  document.getElementById("rows").addEventListener("click", e => {
+    const li = e.target.closest("li[data-i]");
+    if(!li || !LAST.data) return;
+    const w = LAST.ws[Number(li.dataset.i)];
+    if(w) openWorkout(w, LAST.data);
+  });
+
+  function escapeHtml(s){
+    return String(s).replace(/[&<>"']/g, c => ({"&":"&amp;","<":"&lt;",">":"&gt;","\"":"&quot;","'":"&#39;"}[c]));
+  }
+
+  function buildCoachContext(data, ws, ready, suunto){
+    const today = new Date().toLocaleDateString("zh-CN");
+    const last14 = ws.slice(0, 14).map(w => ({
+      date: dayKey(w.date),
+      kind: w.kind,
+      minutes: Math.round(w.minutes),
+      km: w.km,
+      pace: w.pace ? Number(w.pace).toFixed(2) : null,
+      avgHr: w.avgHr || null,
+      load: Math.round(zoneLoad(w))
+    }));
+    const strength7 = ws.filter(w => isStrength(w.kind) && daysAgo(w.date) <= 7).map(w => ({
+      date: dayKey(w.date),
+      sets: w.sets || 0,
+      volume: w.volume || 0,
+      parts: (w.parts || []).join("、") || "未注明"
+    }));
+
+    const sDays = (suunto && suunto.days) || [];
+    const sleep7 = sDays.filter(d => d.sleep != null).slice(-7);
+    const sleepSummary = {};
+    if(sleep7.length){
+      sleepSummary.avgHours = sleep7.reduce((s,d) => s + d.sleep, 0) / sleep7.length;
+      const last = sleep7[sleep7.length - 1];
+      sleepSummary.lastNight = { sleep: last.sleep, deep: last.deep || 0 };
+      sleepSummary.avgDeep = sleep7.reduce((s,d) => s + (d.deep || 0), 0) / sleep7.length;
+      const hrvs = sleep7.map(d => d.hrv).filter(x => x != null);
+      if(hrvs.length >= 2){
+        const lastHrv = hrvs[hrvs.length - 1];
+        const prev = hrvs.slice(0, -1);
+        const avgPrev = prev.reduce((a,b) => a + b, 0) / prev.length;
+        sleepSummary.hrvTrend = lastHrv >= avgPrev + 3 ? "上升" : lastHrv <= avgPrev - 3 ? "下降" : "持平";
+      }
+    }
+
+    return {
+      today,
+      readinessBand: ready.band,
+      recoveryScore: ready.score,
+      recoverySignals: ready.signals.map(s => ({ name: s.k, value: s.v, note: s.note, tone: s.tone })),
+      workoutsLast14: last14,
+      strengthLast7: strength7,
+      sleepSummary
+    };
+  }
+
+  function renderAiNote(note, suggestion, ws, week, isDemo, data, ready, suunto){
+    const box = document.getElementById("coach");
+    box.innerHTML = `
+      <p style="margin:0 0 10px">${escapeHtml(note)}</p>
+      <p style="margin:0"><b>建议：</b>${escapeHtml(suggestion || "保持当前节奏，注意恢复。")}</p>
+      <div class="coach-actions">
+        <span style="font-size:12px;color:var(--dim)">由 GPT-4o-mini 生成</span>
+        <button id="coachRetry">重新生成</button>
+      </div>`;
+    document.getElementById("coachRetry").onclick = () => coachNote(ws, week, isDemo, data, ready, suunto);
+  }
+
+  function ruleNote(ws, week, isDemo, data, ready){
+    const box = document.getElementById("coach");
+    if(isDemo || ws.length < 3){
+      box.innerHTML = "<b>数据还不够。</b> 至少要有 3 次训练，点评才有意义。";
+      return;
+    }
+    const now = Date.now(), d30 = 30*864e5;
+    const last30 = ws.filter(w => now - new Date(w.date).getTime() < d30);
+    const km30 = last30.reduce((s,w)=>s+w.km,0);
+    const min30 = last30.reduce((s,w)=>s+w.minutes,0);
+    const kinds = [...new Set(last30.map(w => w.kind))];
+    const longest = last30.slice().sort((a,b)=>b.minutes-a.minutes)[0];
+    const strength = kinds.some(k => isStrength(k));
+    const sWeek = week.filter(w => isStrength(w.kind)).length;
+
+    const runs = last30.filter(w => w.pace).sort((a,b)=> a.date < b.date ? 1 : -1).slice(0,3);
+    const paceLine = runs.length >= 2 && runs[0].pace && runs[runs.length-1].pace
+      ? `最近几次配速在 ${fmtPace(runs[runs.length-1].pace)} 到 ${fmtPace(runs[0].pace)} 之间。`
+      : "";
+
+    const bullets = [
+      `今天：恢复分 <b>${ready.score}</b>（${ready.verdict}）。${ready.base}`,
+      `最近 30 天：<b>${last30.length}</b> 次，<b>${Math.round(min30)}</b> 分钟，<b>${km30.toFixed(1)}</b> 公里。`,
+      `本周已经练了 <b>${week.length}</b> 次，共 ${Math.round(week.reduce((s,w)=>s+w.minutes,0))} 分钟。`,
+      longest ? `最长的一次是 ${longest.kind}，${Math.round(longest.minutes)} 分钟${longest.km ? `、${longest.km.toFixed(1)} 公里` : ""}。` : "",
+      strength
+        ? `本周力量 <b>${sWeek}</b> 次，目标是 3 次。${sWeek >= 3 ? "够了，剩下的是别练过头。" : sWeek ? "还差一点。" : ""}`
+        : `<b>最近 30 天没有力量训练的记录。</b>你说每周至少练 3 次——那就用「记录训练」把它记下来，不然这段数据里只有跑步。`,
+      (data && data.liftVolume)
+        ? `本周力量容量 <b>${fmtNum(data.liftVolume)}</b> kg（${data.liftSets} 组）。`
+        : "",
+      paceLine
+    ].filter(Boolean);
+
+    box.innerHTML = `<ul style="margin:0;padding-left:18px">${bullets.map(b=>`<li>${b}</li>`).join("")}</ul>
+      <p style="margin:12px 0 0">点上面任意一次训练，能看到距离、配速、平均与最高心率、各心率区间待了多少分钟，以及最近一次 VO₂ max。</p>`;
+  }
+
+  async function coachNote(ws, week, isDemo, data, ready, suunto){
+    const box = document.getElementById("coach");
+    if(isDemo || ws.length < 3){
+      ruleNote(ws, week, isDemo, data, ready);
+      return;
+    }
+    box.innerHTML = '<div class="coach-loading">AI 教练正在读数据…</div>';
+    const ctx = buildCoachContext(data, ws, ready, suunto);
+    try {
+      const res = await fetch("/api/coach", {
+        method: "POST",
+        headers: { "Content-Type": "application/json" },
+        body: JSON.stringify(ctx)
+      });
+      const out = await res.json();
+      if(out.note){
+        renderAiNote(out.note, out.suggestion, ws, week, isDemo, data, ready, suunto);
+        return;
+      }
+    } catch(e) {
+      console.error("coach api error", e);
+    }
+    // 没有 key、调用失败或模型返回空：回到规则点评，并提供重试按钮
+    ruleNote(ws, week, isDemo, data, ready);
+    box.insertAdjacentHTML("beforeend", `
+      <div class="coach-actions">
+        <span class="coach-fail">AI 点评不可用：请在 coach/.env 里配置 OPENAI_API_KEY，或检查网络。</span>
+        <button id="coachRetry">重试</button>
+      </div>`);
+    document.getElementById("coachRetry").onclick = () => coachNote(ws, week, isDemo, data, ready, suunto);
+  }
+
+  function fmtNum(n){
+    return Math.round(n).toString().replace(/\B(?=(\d{3})+(?!\d))/g, ",");
+  }
+
+  function fmtPace(p){
+    const m = Math.floor(p), s = Math.round((p - m) * 60);
+    return `${m}'${String(s).padStart(2,"0")}"`;
+  }
+
+  (async function boot(){
+    let data;
+    try {
+      const res = await fetch("workouts.json", { cache: "no-store" });
+      if(!res.ok) throw new Error("no file");
+      data = await res.json();
+    } catch(e){
+      return render(DEMO, true);
+    }
+    const [remote, suunto] = await Promise.all([loadLiftRemote(), loadSuunto()]);
+    const lift = (remote === null) ? loadLiftLocal() : remote;
+    const manual = liftWorkouts(lift).concat(loadLegacy());
+    mergeManual(data, manual);
+    if(suunto) data.suunto = suunto;
+    render(data, false);
+  })();
+</script>
+</body>
+</html>

@@ -1,0 +1,367 @@
+<!doctype html>
+<html lang="zh-CN">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width, initial-scale=1">
+<title>流浪猫 · 深圳龙华 | 照顾、喂食与医疗指南</title>
+<meta name="description" content="深圳龙华流浪猫实用指南：遇到猫第一步怎么做、怎样喂才不会越帮越忙、免费绝育指标与附近24小时宠物医院电话。">
+<style>
+  :root{
+    --bg:#fbf8f3; --ink:#20201d; --muted:#6b665c; --line:#e6ded1;
+    --warm:#b4611f; --warm-soft:#f6e7d7; --green:#2f6b4f; --card:#fffdf9;
+    --shadow:0 1px 2px rgba(32,32,29,.06), 0 8px 24px rgba(32,32,29,.06);
+  }
+  *{box-sizing:border-box}
+  html{scroll-behavior:smooth}
+  body{
+    margin:0;background:var(--bg);color:var(--ink);
+    font:17px/1.75 "PingFang SC","Hiragino Sans GB","Microsoft YaHei",
+      -apple-system, BlinkMacSystemFont, "Segoe UI", Roboto, Helvetica, Arial, sans-serif;
+    -webkit-font-smoothing:antialiased;
+  }
+  .wrap{max-width:980px;margin:0 auto;padding:0 22px}
+  header.top{
+    position:sticky;top:0;z-index:20;background:rgba(251,248,243,.92);
+    backdrop-filter:blur(10px);border-bottom:1px solid var(--line);
+  }
+  .top .wrap{display:flex;align-items:center;justify-content:space-between;gap:14px;height:60px}
+  .brand{font-weight:700;letter-spacing:.02em;text-decoration:none;color:var(--ink);font-size:16px}
+  .brand span{color:var(--warm)}
+  nav{display:flex;gap:18px;flex-wrap:wrap}
+  nav a{color:var(--muted);text-decoration:none;font-size:14px}
+  nav a:hover{color:var(--warm)}
+
+  .hero{padding:64px 0 40px}
+  .eyebrow{font-size:13px;letter-spacing:.18em;color:var(--warm);font-weight:700}
+  h1{font-size:clamp(28px,4.6vw,46px);line-height:1.28;letter-spacing:-.01em;margin:14px 0 16px;max-width:22ch;font-weight:800}
+  .lede{font-size:clamp(16px,1.9vw,19px);color:var(--muted);max-width:40em;margin:0}
+  .hero-actions{display:flex;gap:12px;flex-wrap:wrap;margin-top:28px}
+
+  .btn{
+    display:inline-block;padding:12px 20px;border-radius:10px;text-decoration:none;
+    font-size:15px;font-weight:600;border:1px solid transparent;
+  }
+  .btn.primary{background:var(--warm);color:#fff}
+  .btn.primary:hover{background:#9c531a}
+  .btn.ghost{border-color:var(--line);color:var(--ink);background:var(--card)}
+  .btn.ghost:hover{border-color:var(--warm);color:var(--warm)}
+
+  .alert{
+    margin:26px 0 0;background:#fff4ec;border:1px solid #f0d5c2;border-left:4px solid var(--warm);
+    border-radius:12px;padding:18px 20px;
+  }
+  .alert strong{display:block;margin-bottom:4px;font-size:17px}
+  .alert p{margin:0;color:#6d4a34;font-size:15px}
+  .alert b{color:#8a3f12}
+
+  section{padding:44px 0;border-top:1px solid var(--line)}
+  h2{font-size:clamp(21px,2.8vw,28px);letter-spacing:-.01em;margin:0 0 8px;font-weight:800}
+  .sec-lede{color:var(--muted);margin:0 0 26px;max-width:44em}
+
+  .grid{display:grid;gap:16px;grid-template-columns:repeat(auto-fit,minmax(240px,1fr))}
+  .card{
+    background:var(--card);border:1px solid var(--line);border-radius:14px;padding:20px;
+    box-shadow:var(--shadow);
+  }
+  .card h3{margin:0 0 8px;font-size:17px;font-weight:700}
+  .card p{margin:0;color:var(--muted);font-size:15px}
+  .card ol,.card ul{margin:10px 0 0;padding-left:20px;color:var(--muted);font-size:15px}
+  .card li{margin:5px 0}
+  .card .step{color:var(--warm);font-weight:700;font-size:12px;letter-spacing:.16em}
+
+  .two{display:grid;gap:16px;grid-template-columns:repeat(auto-fit,minmax(280px,1fr))}
+  .yes h3{color:var(--green)}
+  .no h3{color:var(--warm)}
+
+  table{width:100%;border-collapse:collapse;background:var(--card);border:1px solid var(--line);border-radius:14px;overflow:hidden;font-size:15px}
+  th,td{text-align:left;padding:14px 16px;border-bottom:1px solid var(--line);vertical-align:top}
+  th{font-size:12px;letter-spacing:.12em;color:var(--muted);background:#f7f2ea;font-weight:700}
+  tr:last-child td{border-bottom:none}
+  td .tag{display:inline-block;font-size:11px;letter-spacing:.04em;color:var(--muted);background:#f2ece2;border-radius:999px;padding:2px 8px;margin-top:4px}
+  td b{font-weight:700}
+  .addr{color:#6b665c;font-size:13px;display:block;margin-top:2px}
+  h3.sub{font-size:16px;margin:30px 0 12px;color:var(--warm);font-weight:700}
+
+  .note{
+    background:var(--warm-soft);border-radius:14px;padding:20px 22px;margin-top:20px;font-size:15px;color:#6d4a34;
+  }
+  .note b{color:#533320}
+
+  footer{padding:40px 0 60px;border-top:1px solid var(--line);color:var(--muted);font-size:14px}
+  footer p{margin:6px 0}
+  @media (max-width:640px){ nav{display:none} .hero{padding:44px 0 30px} th,td{padding:12px} }
+</style>
+</head>
+<body>
+
+<header class="top">
+  <div class="wrap">
+    <a class="brand" href="#top">流浪<span>猫</span> · 本地指南</a>
+    <nav>
+      <a href="#first">遇到猫了</a>
+      <a href="#care">日常照顾</a>
+      <a href="#feeding">怎么喂</a>
+      <a href="#medical">医疗</a>
+      <a href="#local">本地资源</a>
+      <a href="#help">参与</a>
+    </nav>
+  </div>
+</header>
+
+<main id="top">
+  <div class="wrap">
+
+    <div class="hero">
+      <div class="eyebrow">深圳 · 龙华 · 社区猫</div>
+      <h1>每只流浪猫都该有个计划，而不是只有一个饭盆。</h1>
+      <p class="lede">用最直白的话说清楚四件事：遇到流浪猫该怎么做，怎么喂才不会越帮越忙，医疗和绝育的资源在哪里，本地有谁能接你的电话。</p>
+      <div class="hero-actions">
+        <a class="btn primary" href="#first">我遇到一只猫</a>
+        <a class="btn ghost" href="#local">附近的医院与救助</a>
+      </div>
+
+      <div class="alert">
+        <strong>受伤、被车撞、明显很痛苦？先打电话，别等救助群回消息。</strong>
+        <p>先打给 <b>爱贝思宠物医院（I-Best）龙华店</b>：<b>0755-89481330</b>、<b>189 2284 6810</b>（潘医生），就在东环一路南国丽园1栋13号，离你几分钟。<br>
+        如果已经关门，或者必须 24 小时有人，去 <b>瑞鹏宠物医院 景龙分院</b>（<b>0755-8339 6066</b>，24 小时，南国丽园2栋）。<br>
+        路上先用纸箱垫毛巾把猫装好，盖上布，放在安静温暖的地方，少打扰；等医生说了再喂食喂水。</p>
+      </div>
+    </div>
+
+    <section id="first">
+      <h2>遇到猫了？先分清是哪种情况</h2>
+      <p class="sec-lede">亲人的走失猫、成年野猫、单独的奶猫，处理方式完全不同。先看这里，别急着发善心。</p>
+      <div class="grid">
+
+        <div class="card">
+          <div class="step">情况 01</div>
+          <h3>很亲人，像是走失的猫</h3>
+          <ol>
+            <li>看项圈、毛上有没有剪号、能不能扫芯片；任何宠物医院都能免费扫。</li>
+            <li>先在附近楼栋问一圈，猫走丢常常就在隔壁。</li>
+            <li>拍清楚照片，发小区群、楼道群。</li>
+            <li>几天都没人认领，扫过芯片之后再考虑送养。</li>
+          </ol>
+        </div>
+
+        <div class="card">
+          <div class="step">情况 02</div>
+          <h3>单独的小猫</h3>
+          <ol>
+            <li>先退远一点观察一阵，母猫可能只是出去找吃的。</li>
+            <li>如果小猫发冷、一直叫、身上有苍蝇，立刻动手。</li>
+            <li>先保暖，再喂猫用奶粉，<b>绝对不能喂牛奶</b>。</li>
+            <li>当天就联系医院或救助群，奶猫拖不起。</li>
+          </ol>
+        </div>
+
+        <div class="card">
+          <div class="step">情况 03</div>
+          <h3>一窝成年野猫</h3>
+          <ol>
+            <li>先远远观察几天，别一上来就靠近。</li>
+            <li>成年野猫不要试图驯化，容易受伤也不人道。</li>
+            <li>和本地医院或猫网一起做诱捕—绝育—放归（TNR）。</li>
+            <li>管好一个猫群，比在三个地方撒食强得多。</li>
+          </ol>
+        </div>
+
+        <div class="card">
+          <div class="step">情况 04</div>
+          <h3>生病或受伤</h3>
+          <ol>
+            <li>先送医，其他问题之后再说，尤其是呼吸急促、出血、瘸腿。</li>
+            <li>用航空箱或纸箱装好，<b>不要</b>拎成年猫的后颈。</li>
+            <li>保暖、盖布、少折腾。</li>
+            <li>记住在哪里发现的，医生和救助都会问。</li>
+          </ol>
+        </div>
+
+      </div>
+    </section>
+
+    <section id="care">
+      <h2>真正有用的三件小事</h2>
+      <p class="sec-lede">决定了一只街猫能不能过得下去，其实就是：遮风避雨的地方、干净的水、固定的人。</p>
+      <div class="grid">
+        <div class="card">
+          <h3>遮蔽处</h3>
+          <p>挡风、离地的纸箱，比买来的猫窝更有用。里面垫干稻草，不要垫棉被——棉被吸水受潮，冬天反而更冷。</p>
+        </div>
+        <div class="card">
+          <h3>干净的水</h3>
+          <p>每天换新水，用不容易打翻的碗。冬天看有没有结冰，夏天放在阴凉处。猫天生喝水少，这一条比多加猫粮重要。</p>
+        </div>
+        <div class="card">
+          <h3>固定与规律</h3>
+          <p>固定的位置、固定的时间、固定的人。猫靠习惯活着；将来要抓它去绝育，也是靠这份规律。</p>
+        </div>
+      </div>
+    </section>
+
+    <section id="feeding">
+      <h2>怎么喂：做对才有用</h2>
+      <p class="sec-lede">只有善意没有方法，会传播疾病、让猫群越生越多。下面这些规矩，是为了猫好。</p>
+      <div class="two">
+        <div class="card yes">
+          <h3>应该做</h3>
+          <ul>
+            <li>能喂湿粮就喂湿粮，顺带补水，猫很少主动喝水。</li>
+            <li>固定时间喂，喂完把剩下的收走。</li>
+            <li>放在可擦洗的盘子或托盘上，别直接倒地上。</li>
+            <li>每天洗碗、换水。</li>
+            <li>离马路、门口、邻居花园远一点。</li>
+            <li>一岁以下的幼猫用幼猫粮。</li>
+          </ul>
+        </div>
+        <div class="card no">
+          <h3>不要做</h3>
+          <ul>
+            <li><b>不要喂牛奶</b>，大多数猫消化不了，会拉稀脱水。</li>
+            <li>不要喂面包、洋葱、大蒜、巧克力、葡萄，也不要喂熟骨头。</li>
+            <li>不要把干粮整天堆在外面，招老鼠也招鸽子。</li>
+            <li>别人已经在管的猫群，没沟通就不要另开一个投喂点。</li>
+            <li>准备诱捕绝育前，不要用手直接喂，猫会失去对人的警惕，反而更危险。</li>
+          </ul>
+        </div>
+      </div>
+    </section>
+
+    <section id="medical">
+      <h2>医疗支持</h2>
+      <p class="sec-lede">流浪猫的医疗，其实九成是同一件事：绝育。绝育之后，健康、打架、越生越多，全都会跟着改善。</p>
+      <div class="grid">
+        <div class="card">
+          <h3>一段话讲清 TNR</h3>
+          <p>诱捕、绝育、放归。用诱捕笼把猫抓到医院做绝育和疫苗，恢复后放回原来的地方。耳朵剪了一角的，表示已经做过。本地医院和猫网常有免费或低价名额，也会借诱捕笼。</p>
+        </div>
+        <div class="card">
+          <h3>这些情况必须马上去医院</h3>
+          <p>呼吸费力、出血止不住、瘫软不动、反复呕吐、眼睛肿胀流脓、流口水伴随脸肿，或者伤口有脓、有苍蝇。别观察，直接去。</p>
+        </div>
+        <div class="card">
+          <h3>费用</h3>
+          <p>先问免费绝育指标和公益价，别一开始就按宠物医院的零售价算。愿意做临时寄养的话，很多救助人愿意分担部分费用。</p>
+        </div>
+      </div>
+      <div class="note">
+        <b>说明：</b>本页是一般性建议，不构成兽医诊断。猫生病了，答案永远是去医院。
+      </div>
+    </section>
+
+    <section id="local">
+      <h2>本地资源：深圳龙华</h2>
+      <p class="sec-lede">真实号码，按各家医院自己发布的地址和电话核对过。出发前先打电话——营业时间和名额都会变，带着一只受伤的猫白跑一趟最不划算。</p>
+
+      <h3 class="sub">你的医院：爱贝思宠物医院 · 龙华店（I-Best）</h3>
+      <table>
+        <thead>
+          <tr><th>医院</th><th>地址</th><th>电话</th><th>能做什么</th></tr>
+        </thead>
+        <tbody>
+          <tr>
+            <td><b>爱贝思宠物医院 龙华店</b><br><span class="tag">I-Best · 猫网合作医院</span></td>
+            <td>龙华区 东环一路 南国丽园1栋13号商铺<span class="addr">Nanguo Liyuan Bldg 1, shop 13, Donghuan 1st Rd</span></td>
+            <td>0755-89481330<br>189 2284 6810<span class="addr">潘医生 · 微信 liuhigun</span></td>
+            <td>日常看诊、疫苗、芯片；深圳猫网合作医院，<b>免费流浪猫绝育指标 5 只</b>，优惠价 公猫 260 元 / 母猫 330 元，免费升级呼吸麻醉</td>
+          </tr>
+        </tbody>
+      </table>
+
+      <h3 class="sub">24 小时急诊（爱贝思关门时用）</h3>
+      <table>
+        <thead>
+          <tr><th>医院</th><th>地址</th><th>电话</th><th>时间</th></tr>
+        </thead>
+        <tbody>
+          <tr>
+            <td><b>瑞鹏宠物医院 景龙分院</b><br><span class="tag">离你最近</span></td>
+            <td>龙华区 东环一路与建设路交汇处 南国丽园2栋 02-03号商铺<span class="addr">Donghuan 1st Rd × Jianshe Rd, Nanguo Liyuan Bldg 2</span></td>
+            <td>0755-8339 6066<br>0755-8339 6366<br>4008-529-029</td>
+            <td>24 小时</td>
+          </tr>
+          <tr>
+            <td><b>卡拉宠物医院 龙华总院</b><br><span class="tag">24小时 · 心脏专科 · 转诊</span></td>
+            <td>龙华区 南源新村42栋 42-1-1层1号<span class="addr">Nanyuan Xincun, Bldg 42, unit 1</span></td>
+            <td>0755-2100 2134<br>189 9890 6455</td>
+            <td>24 小时</td>
+          </tr>
+        </tbody>
+      </table>
+
+      <h3 class="sub">绝育指标与求助</h3>
+      <table>
+        <thead>
+          <tr><th>机构</th><th>实际能帮什么</th><th>怎么联系</th></tr>
+        </thead>
+        <tbody>
+          <tr>
+            <td><b>深圳猫网</b><br><span class="tag">免费绝育指标</span></td>
+            <td>深圳市猫网爱护动物志愿者协会，2002 年成立、2016 年正式注册的公益组织。覆盖深圳、东莞、惠州，有 108 家合作医院，提供<b>流浪猫免费绝育指标</b>、治疗优惠和领养平台。爱贝思龙华店就是其中一家。<b>注意：</b>它是平台，不是救助队，不会上门收猫。</td>
+            <td>微信公众号：<b>深圳猫网</b><br>指标申请：<b>ph.szcat.org</b></td>
+          </tr>
+          <tr>
+            <td><b>爱贝思 转介</b><br><span class="tag">疑难转诊</span></td>
+            <td>遇到爱贝思处理不了的手术或专科问题，可以直接问潘医生该转去哪家——本地医生给的建议，比网上搜的靠谱。</td>
+            <td>0755-89481330</td>
+          </tr>
+          <tr>
+            <td><b>12345 政务服务热线</b></td>
+            <td>路面上有死去的动物、有危险地点、怀疑囤猫、或者需要区里出面处理的流浪猫问题。</td>
+            <td>拨打 <b>12345</b></td>
+          </tr>
+          <tr>
+            <td><b>走失与寻回</b></td>
+            <td>亲人、像走失的猫：先在小区群里发，深圳大多数的猫都是在小区群里找回来的，不是靠全国性的网站。其次是猫网的送养领养版块。</td>
+            <td>小区微信群 · 深圳猫网领养板</td>
+          </tr>
+        </tbody>
+      </table>
+
+      <div class="note">
+        <b>免费绝育指标怎么用：</b>在 ph.szcat.org 或深圳猫网公众号申请名额，<b>审核通过后</b>再打电话给爱贝思约时间（0755-89481330）。手术前禁食 6 小时、禁水 4 小时，周末不一定接指标手术，先问清楚。这一步做到位，下一窝小猫就不会出生。
+      </div>
+      <div class="note">
+        <b>2026 年 12 月 4 日核对</b>，来源是深圳猫网合作医院列表、深圳市犬猫芯片注射点名单，以及各家医院自己发布的资料。号码会变，打不通告诉我，我重新查。
+      </div>
+    </section>
+
+    <section id="help">
+      <h2>你能参与什么</h2>
+      <p class="sec-lede">不需要加入救助组织也能帮上忙。下面这几件事，做的人越多越有用。</p>
+      <div class="grid">
+        <div class="card">
+          <h3>把一个猫群喂好</h3>
+          <p>一条路线、一个时间、一个人。记下看到几只、有没有新出生的小猫，救助组织才知道该去哪里诱捕。</p>
+        </div>
+        <div class="card">
+          <h3>做临时寄养，而不是冲动领养</h3>
+          <p>寄养能腾出救助的位置，也能让猫重新习惯人。几周时间，往往决定了它是"没人要"还是"下周有家"。</p>
+        </div>
+        <div class="card">
+          <h3>把钱花在不显眼的地方</h3>
+          <p>诱捕笼、稻草、湿粮、绝育。一次绝育就能挡掉一年好几窝小猫，是动物福利里性价比最高的一笔钱。</p>
+        </div>
+      </div>
+    </section>
+
+    <section id="national">
+      <h2>下一步：从本地到网络</h2>
+      <p class="sec-lede">先把龙华这一页做扎实，再连成一张网：每个街道、每个城市用自己的页面，同一个版式、同样的大白话，只是号码不同。</p>
+      <div class="card">
+        <h3>计划：一张本地页面的网络</h3>
+        <p>深圳先行，然后接上东莞、惠州——深圳猫网的合作医院已经覆盖这三地。这一页稳定之后，我会做出模板，让别的地区、别的人也能照着填。</p>
+      </div>
+    </section>
+
+  </div>
+</main>
+
+<footer>
+  <div class="wrap">
+    <p><b>流浪猫 · 本地指南（龙华）</b> —— 社区资料，由 Cortana 协助整理。</p>
+    <p>内容为一般性建议，不构成兽医诊断。猫受伤了，请先打电话给医院。</p>
+  </div>
+</footer>
+</body>
+</html>

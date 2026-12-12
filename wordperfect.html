@@ -1,0 +1,574 @@
+<!doctype html>
+<html lang="en">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width, initial-scale=1">
+<title>WordPerfect 5.1 — Chief's apps</title>
+<style>
+  /* ---- DOS screen chrome ---- */
+  :root{
+    --dos-blue:#0000a8; --dos-deep:#000060; --dos-line:#4a4ac0;
+    --ink:#f2f2f2; --dim:#b9b9ff; --amber:#ffcf6b;
+  }
+  *{box-sizing:border-box}
+  html,body{height:100%}
+  body{
+    margin:0;background:#07080d;color:var(--ink);
+    font-family:ui-monospace,"SF Mono",Menlo,Consolas,"Courier New",monospace;
+    display:flex;align-items:center;justify-content:center;
+    padding:16px;overflow:auto;
+  }
+  .monitor{
+    width:min(1000px,100%);height:min(720px,calc(100vh - 32px));height:min(720px,calc(100dvh - 32px));
+    background:#0b0b10;border-radius:12px;padding:10px;
+    box-shadow:0 0 0 1px #1c1c26,0 24px 60px rgba(0,0,0,.6),inset 0 0 0 1px #262633;
+  }
+  .screen{
+    position:relative;height:100%;display:flex;flex-direction:column;
+    background:var(--dos-blue);overflow:hidden;border-radius:2px;
+    box-shadow:inset 0 0 90px rgba(0,0,60,.55);
+  }
+  /* faint scanlines so it reads as a CRT, not a flat web page */
+  .screen::after{
+    content:"";position:absolute;inset:0;pointer-events:none;z-index:20;
+    background:repeating-linear-gradient(180deg,rgba(0,0,0,.16) 0 1px,transparent 1px 3px);
+  }
+
+  /* ---- typing area ---- */
+  .doc{
+    flex:1;min-height:0;overflow:auto;position:relative;z-index:1;
+    padding:18px 22px;color:var(--ink);
+    font-size:16px;line-height:1.4;tab-size:8;
+    white-space:pre-wrap;overflow-wrap:break-word;
+    outline:none;caret-color:#fff;cursor:text;
+  }
+  .doc b,.doc strong{color:#fff;font-weight:700}
+  .doc u{text-decoration:underline;text-underline-offset:2px}
+  .doc:empty::before{content:"\200b"} /* keeps the caret line visible */
+
+  /* ---- reveal codes strip ---- */
+  .codes{
+    position:relative;z-index:1;display:flex;flex-wrap:wrap;align-items:center;gap:6px;
+    padding:5px 14px;background:var(--dos-deep);border-top:1px solid var(--dos-line);
+    font-size:11.5px;color:#9a9aff;
+  }
+  .code-label{letter-spacing:.12em;text-transform:uppercase;color:#7d7dff;margin-right:2px}
+  .code{color:var(--amber);background:#000040;border:1px solid #2a2a80;padding:0 5px}
+
+  /* ---- status line ---- */
+  .status{
+    position:relative;z-index:1;display:flex;flex-wrap:wrap;align-items:baseline;
+    justify-content:space-between;gap:6px 16px;
+    padding:4px 14px;background:#000080;border-top:1px solid var(--dos-line);
+    font-size:12.5px;color:var(--dim);white-space:nowrap;
+  }
+  .status .file{color:var(--amber)}
+  .status .dirty{color:#ff7a7a;font-weight:700}
+  .status .pos{color:#e6e6ff}
+  .status .fmt{margin-left:auto;color:var(--amber);letter-spacing:.04em}
+
+  /* ---- function key strip ---- */
+  .keys{
+    position:relative;z-index:1;display:flex;flex-wrap:wrap;align-items:stretch;
+    background:#000088;border-top:1px solid #2a2ac0;
+  }
+  .key{
+    display:flex;align-items:baseline;gap:6px;padding:3px 10px;
+    background:none;border:0;color:#c9c9ff;font:inherit;font-size:12.5px;
+    cursor:pointer;white-space:nowrap;
+  }
+  .key b{
+    background:#c8c8c8;color:#000080;padding:0 5px;border-radius:1px;
+    font-weight:700;line-height:1.35;
+  }
+  .key:hover{background:#0000b8;color:#fff}
+  .key:hover b{background:#fff}
+  .key:active{background:#0000d0}
+  .hub{
+    margin-left:auto;align-self:center;padding:3px 12px;
+    color:#7d7dff;text-decoration:none;font-size:12px;letter-spacing:.1em;
+  }
+  .hub:hover{color:#fff}
+
+  /* ---- DOS dialog ---- */
+  .overlay{
+    position:absolute;inset:0;z-index:30;display:grid;place-items:center;
+    background:rgba(0,0,40,.62);
+  }
+  .overlay[hidden]{display:none}
+  .box{
+    width:calc(100% - 48px);max-width:560px;max-height:calc(100% - 40px);overflow:auto;
+    background:var(--dos-blue);color:var(--ink);
+    border:3px double #d0d0ff;padding:16px 20px 18px;
+    font-size:13.5px;line-height:1.55;
+    box-shadow:0 14px 50px rgba(0,0,0,.55);
+  }
+  .box h2{
+    margin:0 0 10px;padding-bottom:8px;border-bottom:1px solid var(--dos-line);
+    font-size:13px;letter-spacing:.16em;text-transform:uppercase;color:var(--amber);font-weight:700;
+  }
+  .box p{margin:8px 0}
+  .box table{width:100%;border-collapse:collapse;font-size:12.5px;margin:6px 0}
+  .box td{padding:2px 8px 2px 0;vertical-align:top}
+  .box .kmap td:first-child{color:var(--amber);width:74px;white-space:nowrap}
+  .box .ftable td:first-child{color:var(--amber)}
+  .box tr.cur td{color:#fff;background:#000060}
+  .box .hint{margin-top:14px;padding-top:10px;border-top:1px dashed var(--dos-line);
+    color:#8f8fff;font-size:11.5px;letter-spacing:.04em}
+  .box .btns{display:flex;flex-wrap:wrap;gap:8px;margin-top:14px}
+  .box button{
+    font:inherit;font-size:12.5px;background:#c8c8d8;color:#000080;
+    border:2px solid;border-color:#fff #555 #555 #fff;padding:4px 14px;cursor:pointer;
+  }
+  .box button:hover{background:#e2e2ee}
+  .box button:active{border-color:#555 #fff #fff #555}
+  .box .row{display:flex;align-items:center;gap:10px;color:#e6e6ff}
+  .box input{
+    flex:1;min-width:0;background:#000060;color:#fff;
+    border:1px solid #c8c8ff;font:inherit;font-size:13px;padding:3px 7px;outline:none;
+  }
+  .box input:focus{border-color:var(--amber)}
+
+  @media (max-width:640px){
+    body{padding:0}
+    .monitor{width:100%;height:100vh;height:100dvh;border-radius:0;padding:0}
+    .doc{padding:14px 12px;font-size:14px}
+    .status{font-size:11.5px;padding:4px 8px}
+    .key{padding:3px 7px;font-size:11.5px}
+  }
+</style>
+</head>
+<body>
+<div class="monitor">
+  <div class="screen">
+    <div class="doc" id="editor" contenteditable="true" spellcheck="false"
+         role="textbox" aria-label="WordPerfect document" aria-multiline="true"></div>
+
+    <div class="codes" id="codes" hidden></div>
+
+    <div class="status">
+      <span class="file">C:\WP51\DOC1.WPD<span class="dirty" id="dirty"></span></span>
+      <span class="pos" id="pos">Doc 1   Pg 1   Ln 1   Pos 1</span>
+      <span class="fmt" id="fmt"></span>
+    </div>
+
+    <div class="keys" id="keys"></div>
+  </div>
+</div>
+
+<div class="overlay" id="overlay" hidden>
+  <div class="box" id="box" role="dialog" aria-modal="true"></div>
+</div>
+
+<script>
+(function () {
+  "use strict";
+
+  var KEY = "chief.wp51.doc";
+
+  var editor  = document.getElementById("editor");
+  var codesEl = document.getElementById("codes");
+  var posEl   = document.getElementById("pos");
+  var fmtEl   = document.getElementById("fmt");
+  var dirtyEl = document.getElementById("dirty");
+  var overlay = document.getElementById("overlay");
+  var box     = document.getElementById("box");
+  var keysEl  = document.getElementById("keys");
+
+  var dirty = false;
+  var blockMode = false;
+  var flashMsg = "";
+  var flashTimer = null;
+  var saveTimer = null;
+  var overlayCleanup = null;
+
+  /* The key strip. Each entry: [key, label, handler]. */
+  var KEYS = [
+    ["F1", "Help",    help],
+    ["F2", "Search",  search],
+    ["F3", "Help",    help],
+    ["F4", "Block",   block],
+    ["F5", "List",    listFiles],
+    ["F6", "Bold",    bold],
+    ["F7", "Exit",    exitApp],
+    ["F8", "Under",   underline],
+    ["F9", "Save",    saveNow],
+    ["F10", "Codes",  toggleCodes]
+  ];
+
+  var HANDLERS = {};
+  KEYS.forEach(function (k) { HANDLERS[k[0]] = k[2]; });
+
+  keysEl.innerHTML = KEYS.map(function (k) {
+    return '<button class="key" data-key="' + k[0] + '" title="' + k[0] + " " + k[1] + '">' +
+           "<b>" + k[0] + "</b><span>" + k[1] + "</span></button>";
+  }).join("") + '<a class="hub" href="index.html">&larr; hub</a>';
+
+  var SEED = [
+    "                     T H E   C H I E F   P A P E R S",
+    "                     =================================",
+    "",
+    "     It was a dark and stormy night in the word processor.",
+    "",
+    "     Press F6 for bold and F8 for underline.  F9 saves the document",
+    "to this browser, so it is still here after a refresh.  F10 reveals",
+    "the hidden codes, the way WordPerfect always did.",
+    "",
+    "     F1 or F3 opens Help.  F5 lists the files on the disk.",
+    "F7 exits back to the hub.",
+    "",
+    "     The cursor is where you left it.  Type away."
+  ].join("\n");
+
+  /* ---------- storage (file:// friendly, never fatal) ---------- */
+
+  function readDoc() {
+    try { return localStorage.getItem(KEY); } catch (e) { return null; }
+  }
+  function writeDoc() {
+    try { localStorage.setItem(KEY, editor.innerHTML); return true; }
+    catch (e) { return false; }
+  }
+  function persist() {
+    var ok = writeDoc();
+    if (ok) { dirty = false; dirtyEl.textContent = ""; }
+    return ok;
+  }
+  function queueSave() {
+    clearTimeout(saveTimer);
+    saveTimer = setTimeout(persist, 450);
+  }
+
+  /* ---------- caret / text helpers ---------- */
+
+  // All offsets are plain-text offsets, so "line / position" stays honest.
+  function plainText() {
+    var out = "", w = document.createTreeWalker(editor, NodeFilter.SHOW_TEXT, null);
+    var n;
+    while ((n = w.nextNode())) out += n.nodeValue;
+    return out;
+  }
+
+  function caretOffsets() {
+    var sel = window.getSelection();
+    if (!sel || !sel.rangeCount) return null;
+    var r = sel.getRangeAt(0);
+    if (!editor.contains(r.startContainer) || !editor.contains(r.endContainer)) return null;
+
+    function offsetOf(node, off) {
+      var pre = document.createRange();
+      pre.selectNodeContents(editor);
+      pre.setEnd(node, off);
+      return pre.toString().length;
+    }
+    return { start: offsetOf(r.startContainer, r.startOffset),
+             end:   offsetOf(r.endContainer, r.endOffset) };
+  }
+
+  function locate(offset) {
+    var w = document.createTreeWalker(editor, NodeFilter.SHOW_TEXT, null);
+    var n, remaining = offset, last = null;
+    while ((n = w.nextNode())) {
+      last = n;
+      var len = n.nodeValue.length;
+      if (remaining <= len) return { node: n, offset: remaining };
+      remaining -= len;
+    }
+    return last ? { node: last, offset: last.nodeValue.length } : null;
+  }
+
+  function setSelection(start, end) {
+    var s = locate(start);
+    if (!s) return;
+    var e = locate(end);
+    if (!e) e = s;
+    var r = document.createRange();
+    r.setStart(s.node, s.offset);
+    r.setEnd(e.node, e.offset);
+    var sel = window.getSelection();
+    sel.removeAllRanges();
+    sel.addRange(r);
+    editor.focus();
+  }
+
+  function caretToEnd() {
+    var r = document.createRange();
+    r.selectNodeContents(editor);
+    r.collapse(false);
+    var sel = window.getSelection();
+    sel.removeAllRanges();
+    sel.addRange(r);
+    editor.focus();
+  }
+
+  function insertText(text) {
+    var sel = window.getSelection();
+    if (!sel || !sel.rangeCount) return;
+    var r = sel.getRangeAt(0);
+    r.deleteContents();
+    var node = document.createTextNode(text);
+    r.insertNode(node);
+    r.setStartAfter(node);
+    r.collapse(true);
+    sel.removeAllRanges();
+    sel.addRange(r);
+  }
+
+  /* ---------- status line ---------- */
+
+  function cmdState(name) {
+    try { return document.queryCommandState(name); } catch (e) { return false; }
+  }
+
+  function updateStatus() {
+    var off = caretOffsets();
+    var text = plainText();
+    var caret = off ? off.start : text.length;
+    var before = text.slice(0, caret);
+    var line = before.split("\n").length;
+    var pos = caret - before.lastIndexOf("\n"); // 1-based column
+    var page = Math.floor((line - 1) / 54) + 1;
+
+    posEl.textContent = "Doc 1   Pg " + page + "   Ln " + line + "   Pos " + pos;
+
+    var flags = [];
+    if (cmdState("bold")) flags.push("Bold");
+    if (cmdState("underline")) flags.push("Under");
+    if (blockMode) flags.push("Block");
+    if (!codesEl.hidden) flags.push("Codes");
+
+    fmtEl.textContent = flashMsg || flags.join("   ");
+
+    dirtyEl.textContent = dirty ? " *" : "";
+    if (!codesEl.hidden) renderCodes();
+  }
+
+  function flash(msg) {
+    flashMsg = msg;
+    updateStatus();
+    clearTimeout(flashTimer);
+    flashTimer = setTimeout(function () { flashMsg = ""; updateStatus(); }, 2200);
+  }
+
+  /* ---------- formatting / codes ---------- */
+
+  function bold() {
+    editor.focus();
+    try { document.execCommand("styleWithCSS", false, false); } catch (e) {}
+    try { document.execCommand("bold"); } catch (e) {}
+    updateStatus();
+  }
+
+  function underline() {
+    editor.focus();
+    try { document.execCommand("styleWithCSS", false, false); } catch (e) {}
+    try { document.execCommand("underline"); } catch (e) {}
+    updateStatus();
+  }
+
+  function block() {
+    blockMode = !blockMode;
+    flash(blockMode ? "Block on \u2014 move the cursor to define a block" : "Block off");
+  }
+
+  function toggleCodes() {
+    codesEl.hidden = !codesEl.hidden;
+    updateStatus();
+  }
+
+  function renderCodes() {
+    var html = editor.innerHTML;
+    var text = plainText();
+    var items = ["Open Document"];
+    if (/<b[\s>]/i.test(html) || /<strong/i.test(html) || /font-weight:\s*(bold|700)/i.test(html)) items.push("BOLD");
+    if (/<u[\s>]/i.test(html) || /text-decoration:[^;"]*underline/i.test(html)) items.push("UNDERLINE");
+    var tabs = (text.match(/\t/g) || []).length;
+    if (tabs) items.push("Tab \u00d7" + tabs);
+    var hrts = (text.match(/\n/g) || []).length;
+    if (hrts) items.push("HRt \u00d7" + hrts);
+    codesEl.innerHTML = '<span class="code-label">Reveal Codes</span>' +
+      items.map(function (s) { return '<span class="code">[' + s + "]</span>"; }).join("");
+  }
+
+  /* ---------- save ---------- */
+
+  function saveNow() {
+    if (persist()) {
+      flash("Document saved");
+    } else {
+      flash("Save failed \u2014 browser storage is unavailable");
+    }
+  }
+
+  /* ---------- dialogs ---------- */
+
+  function openOverlay(html, after) {
+    box.innerHTML = html;
+    overlay.hidden = false;
+    if (after) overlayCleanup = after(box);
+  }
+
+  function closeOverlay() {
+    overlay.hidden = true;
+    box.innerHTML = "";
+    if (overlayCleanup) { overlayCleanup(); overlayCleanup = null; }
+    editor.focus();
+  }
+
+  function help() {
+    openOverlay(
+      "<h2>WordPerfect Help</h2>" +
+      "<p>A look-and-feel prototype of WordPerfect 5.1 for DOS. It is not a real word processor, but the typing, the status line and the key strip all work.</p>" +
+      '<table class="kmap">' +
+      "<tr><td>F1 / F3</td><td>Help</td></tr>" +
+      "<tr><td>F2</td><td>Search the document</td></tr>" +
+      "<tr><td>F4</td><td>Block mode (indicator only)</td></tr>" +
+      "<tr><td>F5</td><td>List files on the disk</td></tr>" +
+      "<tr><td>F6</td><td>Bold on / off</td></tr>" +
+      "<tr><td>F8</td><td>Underline on / off</td></tr>" +
+      "<tr><td>F9</td><td>Save to this browser</td></tr>" +
+      "<tr><td>F10</td><td>Reveal codes</td></tr>" +
+      "<tr><td>F7</td><td>Exit to the hub</td></tr>" +
+      "</table>" +
+      '<p class="hint">Your text is saved automatically as you type. Press Esc or click outside to close.</p>'
+    );
+  }
+
+  function search() {
+    openOverlay(
+      "<h2>Search</h2>" +
+      '<label class="row"><span>Search for:</span><input id="q" autocomplete="off" spellcheck="false"></label>' +
+      '<p class="hint">Enter finds the first match. Esc cancels.</p>',
+      function (b) {
+        var input = b.querySelector("#q");
+        input.focus();
+        input.addEventListener("keydown", function (ev) {
+          if (ev.key !== "Enter") return;
+          ev.preventDefault();
+          var q = input.value.trim();
+          if (!q) return;
+          var text = plainText();
+          var idx = text.toLowerCase().indexOf(q.toLowerCase());
+          if (idx < 0) { flash('Search string "' + q + '" not found'); return; }
+          closeOverlay();
+          setSelection(idx, idx + q.length);
+          updateStatus();
+          flash("Found \u201c" + q + "\u201d");
+        });
+      }
+    );
+  }
+
+  function listFiles() {
+    openOverlay(
+      "<h2>List Files</h2>" +
+      '<table class="ftable">' +
+      '<tr class="cur"><td>DOC1.WPD</td><td>1,024</td><td>11-18-96  9:14a</td></tr>' +
+      "<tr><td>LETTER1.WPD</td><td>2,310</td><td>11-12-96  4:02p</td></tr>" +
+      "<tr><td>MEMO.WPD</td><td>886</td><td>11-09-96 11:47a</td></tr>" +
+      "<tr><td>NOTES.TXT</td><td>4,096</td><td>10-31-96  8:15p</td></tr>" +
+      "</table>" +
+      '<p class="hint">DOC1.WPD is the document in this window. Esc closes the list.</p>'
+    );
+  }
+
+  function exitApp() {
+    openOverlay(
+      "<h2>Exit WordPerfect</h2>" +
+      "<p>Return to the hub? Your document is saved as you type.</p>" +
+      '<div class="btns">' +
+      '<button id="go">Return to hub</button>' +
+      '<button id="stay">Cancel</button>' +
+      "</div>" +
+      '<p class="hint">Esc cancels.</p>',
+      function (b) {
+        b.querySelector("#go").addEventListener("click", function () {
+          persist();
+          window.location.href = "index.html";
+        });
+        b.querySelector("#stay").addEventListener("click", closeOverlay);
+      }
+    );
+  }
+
+  /* ---------- wiring ---------- */
+
+  editor.addEventListener("input", function () {
+    dirty = true;
+    queueSave();
+    updateStatus();
+  });
+
+  editor.addEventListener("keydown", function (e) {
+    if (e.key === "Enter") {
+      e.preventDefault();
+      insertText("\n");
+      dirty = true;
+      queueSave();
+      updateStatus();
+    } else if (e.key === "Tab") {
+      e.preventDefault();
+      insertText("\t");
+      dirty = true;
+      queueSave();
+      updateStatus();
+    }
+  });
+
+  // Paste as plain text so newlines and offset maths stay consistent.
+  editor.addEventListener("paste", function (e) {
+    e.preventDefault();
+    var text = (e.clipboardData || window.clipboardData).getData("text");
+    if (text) {
+      insertText(text.replace(/\r\n?/g, "\n"));
+      dirty = true;
+      queueSave();
+      updateStatus();
+    }
+  });
+
+  document.addEventListener("selectionchange", function () {
+    if (document.activeElement === editor) updateStatus();
+  });
+
+  document.addEventListener("keydown", function (e) {
+    if (e.key === "Escape") {
+      if (!overlay.hidden) { e.preventDefault(); closeOverlay(); }
+      return;
+    }
+    var m = /^F(\d{1,2})$/.exec(e.key);
+    if (!m || !overlay.hidden) return;      // dialogs get first refusal on keys
+    var handler = HANDLERS["F" + m[1]];
+    if (handler) { e.preventDefault(); handler(); }
+  });
+
+  keysEl.addEventListener("mousedown", function (e) {
+    // Keep the caret in the document when a key button is pressed.
+    if (e.target.closest(".key")) e.preventDefault();
+  });
+
+  keysEl.addEventListener("click", function (e) {
+    var btn = e.target.closest(".key");
+    if (!btn) return;
+    var handler = HANDLERS[btn.dataset.key];
+    if (handler) handler();
+  });
+
+  overlay.addEventListener("click", function (e) {
+    if (e.target === overlay) closeOverlay();
+  });
+
+  window.addEventListener("beforeunload", persist);
+
+  /* ---------- boot ---------- */
+
+  var saved = readDoc();
+  if (saved !== null) editor.innerHTML = saved;
+  else editor.textContent = SEED;
+
+  caretToEnd();
+  updateStatus();
+})();
+</script>
+</body>
+</html>

@@ -1,0 +1,1655 @@
+<!doctype html>
+<html lang="en">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width, initial-scale=1">
+<meta name="color-scheme" content="light">
+<title>Little Writer — Chief's apps</title>
+<style>
+  /* Little Writer — a tiny desktop with a companion who listens while you write.
+     Everything is drawn with CSS; the note lives in localStorage. No assets, no network. */
+
+  :root{
+    --ink:#453a4d;
+    --ink-soft:#6d6177;
+    --muted:#9a8ea3;
+    --paper:#fffdf8;
+    --rule:#ece1d5;
+    --margin:#efb7ae;
+    --coral:#ef8f7e;
+    --coral-deep:#d96f60;
+    --mint:#9ccfbe;
+    --line:#e7dbe1;
+    --serif:"Iowan Old Style","Palatino Linotype",Palatino,Georgia,"Times New Roman",serif;
+    --hand:"Chalkboard SE","Bradley Hand","Segoe Print","Comic Sans MS",cursive;
+    --sans:-apple-system,BlinkMacSystemFont,"Segoe UI",Roboto,Helvetica,Arial,sans-serif;
+  }
+
+  *{box-sizing:border-box}
+  html,body{min-height:100%}
+  body{
+    margin:0;
+    color:var(--ink);
+    font:15px/1.5 var(--sans);
+    background:
+      radial-gradient(900px 620px at 8% -12%, #fbe6d4 0%, transparent 62%),
+      radial-gradient(900px 700px at 106% 2%, #e6dcf7 0%, transparent 60%),
+      radial-gradient(800px 560px at 52% 112%, #dcefeb 0%, transparent 62%),
+      linear-gradient(158deg,#f8eee3 0%,#ece3f2 55%,#e4eef1 100%);
+    background-attachment:fixed;
+  }
+  /* faint dotted wallpaper texture */
+  body::before{
+    content:""; position:fixed; inset:0; z-index:0; pointer-events:none; opacity:.34;
+    background-image:radial-gradient(rgba(120,90,120,.16) 1px, transparent 1.2px);
+    background-size:22px 22px;
+  }
+  ::selection{background:#f9d3ca; color:#5a3a33}
+
+  .desktop{position:relative; z-index:1; min-height:100vh; overflow-x:hidden}
+
+  /* ---------- top menu bar ---------- */
+  .menubar{
+    position:relative; z-index:6;
+    display:flex; align-items:center; gap:18px;
+    height:52px; padding:0 clamp(14px,3vw,32px);
+    background:rgba(255,251,246,.64);
+    border-bottom:1px solid rgba(120,90,110,.10);
+    -webkit-backdrop-filter:blur(14px); backdrop-filter:blur(14px);
+    color:#5e5266; font-size:12.5px;
+  }
+  .brand{display:flex; align-items:center; gap:9px; white-space:nowrap}
+  .logo{
+    display:grid; place-items:center; width:25px; height:25px; border-radius:8px;
+    background:linear-gradient(160deg,#f8bdaa,#ea816d); color:#fff9f3; font-size:14px;
+    box-shadow:0 2px 7px rgba(217,111,96,.32);
+  }
+  .brand-name{font-weight:700; letter-spacing:-.01em; color:#4a3c50; font-size:14px}
+  .menu-note{flex:1; text-align:center; color:#a2949d; font-style:italic; font-family:var(--serif); font-size:12.5px}
+  .menu-right{display:flex; align-items:center; gap:10px; white-space:nowrap; color:#8b7c88; font-size:12px}
+  .menu-right .sep{width:1px; height:12px; background:rgba(120,90,110,.18)}
+  .hub{
+    text-decoration:none; color:#c96454; font-weight:600; font-size:12px;
+    padding:5px 10px; border:1px solid rgba(217,111,96,.3); border-radius:999px;
+    background:rgba(255,255,255,.4); transition:background .15s ease, border-color .15s ease;
+  }
+  .hub:hover{background:#fff5f0; border-color:#e9a594}
+
+  /* ---------- desktop scene ---------- */
+  .scene{
+    position:relative; z-index:2;
+    display:grid;
+    grid-template-columns:minmax(0,620px) minmax(340px,380px);
+    gap:clamp(28px,4.5vw,64px);
+    align-items:end; justify-content:center;
+    min-height:calc(100vh - 52px);
+    padding:clamp(24px,5vh,56px) clamp(16px,4vw,48px) clamp(30px,6vh,64px);
+  }
+  .desk-surface{
+    position:absolute; left:0; right:0; bottom:0; z-index:1; pointer-events:none;
+    height:22vh; min-height:130px;
+    background:linear-gradient(180deg, rgba(232,204,184,0), rgba(232,204,184,.46) 62%, rgba(224,190,168,.58));
+    border-top:1px solid rgba(255,255,255,.5);
+    box-shadow:inset 0 26px 44px -34px rgba(120,84,70,.4);
+  }
+  .desk-surface::after{
+    content:""; position:absolute; inset:0; opacity:.4;
+    background:repeating-linear-gradient(90deg, rgba(140,104,84,.07) 0 1px, transparent 1px 46px);
+  }
+
+  /* ---------- the notebook window ---------- */
+  .pad-window{
+    position:relative; width:100%; max-width:640px; justify-self:end; align-self:center;
+    border-radius:20px; overflow:hidden;
+    background:var(--paper);
+    border:1px solid rgba(255,255,255,.65);
+    box-shadow:
+      0 30px 60px -26px rgba(92,66,80,.38),
+      0 8px 20px rgba(92,66,80,.10);
+    transition:box-shadow .25s ease;
+  }
+  .pad-window:focus-within{
+    box-shadow:
+      0 34px 70px -24px rgba(92,66,80,.44),
+      0 0 0 3px rgba(239,143,126,.16);
+  }
+
+  .titlebar{
+    display:flex; align-items:center; gap:12px;
+    padding:11px 16px;
+    background:linear-gradient(180deg,#fcf5eb,#f6ebdd);
+    border-bottom:1px solid #eee0d2;
+    user-select:none; -webkit-user-select:none;
+  }
+  .lights{display:flex; gap:6px; width:54px; flex:none}
+  .lights i{
+    display:block; width:10px; height:10px; border-radius:50%;
+    box-shadow:inset 0 0 0 1px rgba(0,0,0,.07);
+  }
+  .lights i:nth-child(1){background:#f2a094}
+  .lights i:nth-child(2){background:#f0cb85}
+  .lights i:nth-child(3){background:#a9d2b8}
+  .win-title{
+    flex:1; text-align:center; font-size:11.5px; font-weight:600;
+    letter-spacing:.02em; color:#94838f;
+  }
+  .save-pill{
+    display:flex; align-items:center; justify-content:flex-end; gap:6px;
+    min-width:92px; flex:none;
+    font-size:10px; letter-spacing:.1em; text-transform:uppercase; color:#a89aa5;
+  }
+  .save-pill::before{
+    content:""; width:6px; height:6px; border-radius:50%;
+    background:#a9d2b8; box-shadow:0 0 0 3px rgba(156,207,190,.16);
+    transition:background .2s ease;
+  }
+  .save-pill.dirty::before{background:#f0cb85; box-shadow:0 0 0 3px rgba(240,203,133,.2)}
+  .save-pill.err::before{background:#e89a8e; box-shadow:0 0 0 3px rgba(232,154,142,.2)}
+
+  /* paper */
+  .paper{
+    position:relative; padding:22px 0 12px;
+    background:radial-gradient(120% 130% at 50% 0%, #fffdf9 0%, #fdf8ef 100%);
+  }
+  /* the notebook's red margin line */
+  .paper::before{
+    content:""; position:absolute; left:61px; top:14px; bottom:6px; width:1px;
+    background:linear-gradient(180deg, transparent, rgba(239,143,126,.34) 8%, rgba(239,143,126,.34) 92%, transparent);
+    pointer-events:none;
+  }
+  .paper-head{
+    display:flex; align-items:flex-start; justify-content:space-between; gap:18px;
+    padding:4px 26px 12px 78px;
+  }
+  .kicker{
+    margin:0; font-size:9.5px; letter-spacing:.17em; text-transform:uppercase;
+    color:#b3a5ae;
+  }
+  .paper h1{
+    margin:6px 0 0; font-family:var(--hand); font-weight:400;
+    font-size:clamp(26px,3.2vw,34px); line-height:1.1; letter-spacing:.005em;
+    color:#5a4855;
+  }
+  .paper h1 .star{color:#eaa08e; font-size:.65em; vertical-align:.14em; margin-left:4px}
+
+  .format{display:flex; gap:6px; padding-top:6px; flex:none}
+  .format button{
+    width:32px; height:32px; border-radius:10px; cursor:pointer;
+    border:1px solid #e9ddd4; background:#fffdf8; color:#8a7b84;
+    font:600 14px/1 var(--serif);
+    transition:background .15s ease, color .15s ease, border-color .15s ease;
+  }
+  .format button:hover{background:#fbf2e8; color:#5a4855}
+  .format button.active{background:#fde7e2; border-color:#f3bfb3; color:#c96454}
+
+  .sheet-wrap{position:relative}
+  .sheet{
+    position:relative; z-index:1;
+    min-height:clamp(240px,36vh,380px);
+    padding:1px 26px 16px 78px;
+    font:18px/32px var(--serif); color:#4e4352;
+    outline:none; caret-color:#d96f60;
+    word-break:break-word; overflow-wrap:anywhere;
+    background:repeating-linear-gradient(to bottom,
+      transparent 0, transparent 31px,
+      var(--rule) 31px, var(--rule) 32px);
+    background-position:0 1px;
+  }
+  .placeholder{
+    position:absolute; left:78px; right:26px; top:1px;
+    font:italic 18px/32px var(--serif); color:#bfb1ba;
+    pointer-events:none; transition:opacity .2s ease;
+  }
+  .placeholder.hide{opacity:0}
+  .sheet b,.sheet strong{font-weight:700}
+  .sheet i,.sheet em{font-style:italic}
+
+  /* footer / actions */
+  .window-foot{
+    display:flex; align-items:center; justify-content:space-between; gap:14px; flex-wrap:wrap;
+    padding:13px 22px 15px 78px;
+    background:linear-gradient(180deg,#fcf6ec,#f8efe2);
+    border-top:1px solid #efe2d4;
+  }
+  .foot-left{display:flex; flex-direction:column; gap:2px; min-width:0}
+  #wordCount{
+    font-size:10.5px; letter-spacing:.12em; text-transform:uppercase; color:#a99aa6;
+  }
+  .foot-hint{font-size:11.5px; color:#b3a5ae; font-style:italic}
+  .foot-right{display:flex; align-items:center; gap:8px; margin-left:auto}
+  .ghost{
+    border:1px solid transparent; background:transparent; color:#a1909c;
+    font:12px var(--sans); padding:9px 12px; border-radius:10px; cursor:pointer;
+    transition:background .15s ease, color .15s ease, border-color .15s ease;
+  }
+  .ghost:hover{background:#f1e6da; color:#6b5b66}
+  .ghost.confirm{background:#fdeae4; color:#c96454; border-color:#f3c3b8}
+  .share{
+    display:inline-flex; align-items:center; gap:8px; cursor:pointer;
+    border:1px solid #e57e6c; border-radius:12px;
+    padding:10px 15px;
+    background:linear-gradient(180deg,#f7a28f,#ec8472);
+    color:#fff8f3; font:600 13px var(--sans);
+    box-shadow:0 8px 16px -9px rgba(217,111,96,.65);
+    transition:filter .15s ease, transform .15s ease;
+  }
+  .share:hover{filter:brightness(1.04); transform:translateY(-1px)}
+  .share:active{transform:translateY(0)}
+  .share span{font-size:14px; line-height:1}
+  button:focus-visible{outline:2px solid #d96f60; outline-offset:2px}
+
+  /* ---------- companion: chat thread + Mochi the desk bear ---------- */
+  .buddy{
+    position:relative; justify-self:start; align-self:end;
+    display:flex; flex-direction:column; align-items:stretch;
+    width:100%; max-width:100%; padding-top:8px; gap:2px;
+  }
+
+  /* chat with Mochi — a small paper card that sits above him on the desk */
+  .chat-card{
+    position:relative; z-index:4;
+    display:flex; flex-direction:column;
+    border-radius:16px; overflow:hidden;
+    background:rgba(255,253,248,.92);
+    border:1px solid #ecdcd6;
+    box-shadow:0 18px 34px -22px rgba(92,66,80,.45), inset 0 1px 0 rgba(255,255,255,.8);
+    -webkit-backdrop-filter:blur(6px); backdrop-filter:blur(6px);
+  }
+  .chat-top{
+    display:flex; align-items:baseline; justify-content:space-between; gap:8px;
+    padding:9px 12px 8px;
+    background:linear-gradient(180deg,#fdf7ee,#fbf2e8);
+    border-bottom:1px dashed #f0e0d7;
+  }
+  .chat-id{display:flex; align-items:baseline; gap:7px; min-width:0}
+  .chat-name{font:700 12.5px var(--sans); color:#7b6270}
+  .chat-sub{font:9.5px var(--sans); letter-spacing:.13em; text-transform:uppercase; color:#b3a0aa; white-space:nowrap}
+  .link-btn{
+    border:0; background:none; padding:2px 0; cursor:pointer;
+    font:11px var(--sans); color:#b09aa4; text-decoration:underline; text-underline-offset:2px;
+  }
+  .link-btn:hover{color:#c96454}
+  .link-btn.confirm{color:#c96454; text-decoration:none; font-weight:600}
+
+  .chat-log{
+    display:flex; flex-direction:column; gap:8px;
+    height:clamp(200px,26vh,290px);
+    padding:12px 12px 10px;
+    overflow-y:auto; scroll-behavior:smooth;
+    background:
+      radial-gradient(320px 140px at 100% 0%, rgba(239,143,126,.06), transparent 70%),
+      radial-gradient(300px 140px at 0% 100%, rgba(156,207,190,.08), transparent 70%);
+  }
+  .chat-log::-webkit-scrollbar{width:8px}
+  .chat-log::-webkit-scrollbar-thumb{background:#ecdcd6; border-radius:8px; border:2px solid #fffdf8}
+
+  .msg{display:flex; gap:6px; align-items:flex-end; animation:rise .2s ease-out}
+  .msg.you{justify-content:flex-end}
+  .msg.share{justify-content:center}
+  .msg .mini{
+    flex:none; width:22px; height:22px; border-radius:50%;
+    background:linear-gradient(160deg,#ffe3a4,#f3c476);
+    color:#8a5c4a; font:700 10px/22px var(--sans); text-align:center;
+    box-shadow:0 0 0 1px #f0d7a8;
+  }
+  .msg .bubble{
+    max-width:84%; padding:8px 11px; border-radius:13px;
+    font:13px/1.45 var(--sans); color:#5f5160;
+    overflow-wrap:anywhere; white-space:pre-wrap;
+  }
+  .msg.mochi .bubble{
+    background:#fffdfa; border:1px solid #ecdcd6;
+    border-bottom-left-radius:4px;
+    box-shadow:0 6px 12px -10px rgba(92,66,80,.5);
+  }
+  .msg.you .bubble{
+    background:linear-gradient(180deg,#f7a28f,#ec8472);
+    border:1px solid #f4b5a7; border-bottom-right-radius:4px;
+    color:#fff8f3;
+  }
+  .msg.share .bubble{
+    max-width:100%; padding:3px 9px; border-radius:999px;
+    background:transparent; border:1px dashed #e7d3ca;
+    font:9.5px var(--sans); letter-spacing:.09em; text-transform:uppercase; color:#b3a0aa;
+  }
+  .typing{display:flex; align-items:center; gap:4px; padding:11px 12px}
+  .typing i{width:5px; height:5px; border-radius:50%; background:#c9b3a6; animation:dots 1.1s infinite ease-in-out}
+  .typing i:nth-child(2){animation-delay:.15s}
+  .typing i:nth-child(3){animation-delay:.3s}
+
+  .quick-row{display:flex; gap:6px; padding:0 11px 8px; flex-wrap:wrap}
+  .quick{
+    border:1px solid #f3d5cc; background:#fdf1ec; color:#a4746a;
+    border-radius:999px; padding:5px 9px; cursor:pointer;
+    font:10.5px var(--sans);
+    transition:background .15s ease, border-color .15s ease;
+  }
+  .quick:hover{background:#fbe6df; border-color:#eec1b4}
+  .chat-form{display:flex; gap:6px; padding:0 11px 9px}
+  .chat-form input{
+    flex:1; min-width:0;
+    border:1px solid #e8d8ce; border-radius:10px;
+    background:#fffdf9; padding:9px 11px;
+    font:13px var(--sans); color:#5f5160; outline:none;
+  }
+  .chat-form input::placeholder{color:#c3b2ba}
+  .chat-form input:focus{border-color:#eeb4a6; box-shadow:0 0 0 3px rgba(239,143,126,.12)}
+  .send-btn{
+    flex:none; width:36px; border:1px solid #e57e6c; border-radius:10px;
+    background:linear-gradient(180deg,#f7a28f,#ec8472); color:#fff8f3;
+    font:600 15px/1 var(--sans); cursor:pointer;
+    transition:filter .15s ease, transform .15s ease;
+  }
+  .send-btn:hover{filter:brightness(1.05)}
+  .send-btn:active{transform:translateY(1px)}
+  .disclaimer{
+    margin:0; padding:0 12px 9px; text-align:center;
+    font:9.5px/1.45 var(--sans); color:#b9aab2;
+  }
+
+  .mochi-slot{
+    position:relative; align-self:center;
+    display:flex; flex-direction:column; align-items:center;
+    width:100%;
+  }
+
+  .mochi{
+    position:relative; z-index:2;
+    width:210px; height:200px; margin-top:2px; padding:0;
+    background:none; border:0; cursor:pointer;
+    -webkit-tap-highlight-color:transparent;
+    animation:floaty 5.4s ease-in-out infinite;
+  }
+  .mochi:focus-visible{outline:2px dashed #d98a76; outline-offset:4px; border-radius:42%}
+  .mochi:hover .bean{filter:brightness(1.025)}
+
+  .ear{
+    position:absolute; top:10px; width:50px; height:58px; z-index:0;
+    border-radius:50% 50% 34% 34%;
+    background:radial-gradient(circle at 40% 30%, #ffe8b4, #f5c97c 70%, #eab45f);
+    box-shadow:inset -3px -4px 8px rgba(170,110,50,.16);
+    transform-origin:bottom center;
+  }
+  .ear.l{left:33px; animation:earL 7.5s ease-in-out infinite}
+  .ear.r{right:33px; animation:earR 7.5s .4s ease-in-out infinite}
+  .ear::after{
+    content:""; position:absolute; left:50%; top:12px;
+    width:22px; height:28px; transform:translateX(-50%);
+    border-radius:50% 50% 40% 40%;
+    background:rgba(245,166,140,.5);
+  }
+
+  .bean{
+    position:absolute; left:50%; bottom:24px;
+    width:158px; height:138px;
+    transform:translateX(-50%); transform-origin:50% 92%;
+    border-radius:48% 48% 44% 44% / 54% 54% 46% 46%;
+    background:
+      radial-gradient(120px 100px at 36% 24%, #fff2c8 0%, transparent 60%),
+      linear-gradient(180deg,#ffe3a4,#f3c476 78%, #efbd6e);
+    box-shadow:
+      inset -10px -12px 22px rgba(180,120,60,.16),
+      inset 8px 10px 18px rgba(255,255,255,.4),
+      0 16px 26px -10px rgba(150,110,80,.35);
+    z-index:2;
+    animation:breathe 5.4s ease-in-out infinite;
+  }
+
+  .beret{
+    position:absolute; left:38px; top:-15px; z-index:4;
+    width:82px; height:31px;
+    border-radius:50% 50% 44% 44%;
+    background:linear-gradient(180deg,#a9d4c4,#8abfae);
+    transform:rotate(-7deg);
+    box-shadow:inset 0 -4px 8px rgba(50,110,90,.2), 0 3px 6px rgba(60,100,85,.2);
+  }
+  .beret::after{
+    content:""; position:absolute; right:15px; top:-6px;
+    width:10px; height:10px; border-radius:50%;
+    background:#9bcbb9;
+  }
+
+  .eye{
+    position:absolute; top:50px; z-index:4;
+    width:22px; height:24px; border-radius:50%;
+    background:#fffaf0;
+    box-shadow:inset 0 2px 4px rgba(150,110,80,.12);
+    overflow:hidden; transform-origin:center;
+    animation:blink 6.2s infinite;
+  }
+  .eye.l{left:35px}
+  .eye.r{right:35px}
+  .ball{
+    position:absolute; left:4px; top:4px;
+    width:14px; height:16px; border-radius:50%;
+    background:radial-gradient(circle at 35% 30%, #6d5468, #412f3f 70%);
+    animation:gaze 10s ease-in-out infinite;
+  }
+  .ball::after{
+    content:""; position:absolute; left:3px; top:3px;
+    width:5px; height:5px; border-radius:50%;
+    background:#fff; opacity:.9;
+  }
+
+  .blush{
+    position:absolute; top:82px; z-index:4;
+    width:22px; height:12px; border-radius:50%;
+    background:rgba(240,140,126,.42); filter:blur(1px);
+  }
+  .blush.l{left:16px}
+  .blush.r{right:16px}
+
+  .mouth{
+    position:absolute; left:50%; top:85px; z-index:4;
+    width:18px; height:10px; transform:translateX(-50%);
+  }
+  .mouth::before,.mouth::after{
+    content:""; position:absolute; top:0;
+    width:9px; height:9px;
+    border-bottom:2px solid #8a5c5c;
+    border-radius:0 0 9px 9px;
+  }
+  .mouth::before{left:0}
+  .mouth::after{right:0}
+
+  .paw{
+    position:absolute; bottom:-7px; z-index:5;
+    width:38px; height:24px; border-radius:50%;
+    background:linear-gradient(180deg,#ffe8b6,#f2c074);
+    box-shadow:inset 0 -3px 6px rgba(170,110,50,.2), 0 4px 8px rgba(150,110,80,.18);
+  }
+  .paw.l{left:28px}
+  .paw.r{right:28px}
+  .paw::after{
+    content:""; position:absolute; left:50%; top:8px;
+    width:12px; height:7px; transform:translateX(-50%);
+    border-radius:50%; background:rgba(190,130,80,.18);
+  }
+
+  .pencil{
+    position:absolute; right:6px; bottom:4px; z-index:6;
+    width:9px; height:56px; border-radius:3px;
+    background:linear-gradient(90deg,#f8cc66,#e9b348);
+    transform:rotate(38deg); transform-origin:bottom center;
+    box-shadow:0 2px 5px rgba(120,90,60,.25);
+  }
+  .pencil::before{
+    content:""; position:absolute; top:-8px; left:0;
+    border-left:4.5px solid transparent; border-right:4.5px solid transparent;
+    border-bottom:8px solid #f1ddc0;
+  }
+  .pencil::after{
+    content:""; position:absolute; top:-8px; left:2px;
+    border-left:2.5px solid transparent; border-right:2.5px solid transparent;
+    border-bottom:4px solid #6b5a55;
+  }
+
+  .tail{
+    position:absolute; right:6px; bottom:40px; z-index:1;
+    width:30px; height:26px; border-radius:50%;
+    background:linear-gradient(180deg,#ffe6ae,#f1c170);
+    box-shadow:inset -3px -3px 6px rgba(170,110,50,.15);
+    transform-origin:80% 80%;
+    animation:tailWag 3.6s ease-in-out infinite;
+  }
+
+  /* reactions */
+  .mochi.hop .bean{animation:hop .58s cubic-bezier(.3,.7,.4,1)}
+  .mochi.curious .ear.l{animation:none; transform:rotate(-24deg) translateY(-2px)}
+  .mochi.curious .ear.r{animation:none; transform:rotate(24deg) translateY(-2px)}
+  .mochi.curious .tail{animation-duration:1.1s}
+  .mochi.happy .eye{
+    top:56px; height:9px; background:transparent; box-shadow:none;
+    border-bottom:3px solid #4a3544; border-radius:0 0 9px 9px;
+    animation:none;
+  }
+  .mochi.happy .eye .ball{display:none}
+  .mochi.happy .mouth{
+    width:16px; height:12px; background:#8a5c5c;
+    border-radius:0 0 10px 10px; overflow:hidden;
+  }
+  .mochi.happy .mouth::before{display:none}
+  .mochi.happy .mouth::after{
+    display:block; left:2px; right:auto; top:auto; bottom:0;
+    width:12px; height:6px; border:0;
+    background:#f5a6a0; border-radius:50% 50% 0 0;
+  }
+
+  .ground{
+    width:150px; height:16px; margin-top:-2px; z-index:1;
+    border-radius:50%;
+    background:radial-gradient(ellipse at center, rgba(110,80,95,.32), rgba(110,80,95,0) 70%);
+    animation:groundPulse 5.4s ease-in-out infinite;
+  }
+
+  .sparkles{
+    position:absolute; left:50%; bottom:146px; z-index:5;
+    width:190px; height:120px; margin-left:-95px;
+    pointer-events:none;
+  }
+  .sparkle{
+    position:absolute; opacity:0;
+    font-size:13px; color:#e99d8a;
+    text-shadow:0 1px 2px rgba(255,255,255,.7);
+    animation:spark 1.15s ease-out forwards;
+  }
+
+  /* ---------- desk plant (decoration only) ---------- */
+  .plant{
+    position:absolute; left:clamp(20px,4vw,70px); bottom:20px; z-index:0;
+    width:120px; height:132px; opacity:.95; pointer-events:none;
+  }
+  .plant .pot{
+    position:absolute; left:50%; bottom:0;
+    width:62px; height:52px; transform:translateX(-50%);
+    background:linear-gradient(180deg,#e9b397,#d59a7c);
+    border-radius:5px 5px 14px 14px;
+    box-shadow:inset -6px -8px 12px rgba(140,90,70,.2);
+  }
+  .plant .pot::before{
+    content:""; position:absolute; left:-5px; top:-7px;
+    width:72px; height:14px; border-radius:6px;
+    background:linear-gradient(180deg,#f0c1a6,#e2a98a);
+  }
+  .leaf{
+    position:absolute; left:50%; bottom:44px;
+    width:30px; border-radius:50% 50% 45% 45% / 62% 62% 38% 38%;
+    background:linear-gradient(180deg,#a9d6bb,#7fb79a);
+    transform-origin:bottom center;
+    box-shadow:inset 2px 2px 6px rgba(255,255,255,.25);
+  }
+  .leaf.a{height:64px; transform:translateX(-50%) rotate(-26deg)}
+  .leaf.b{height:74px; transform:translateX(-50%) rotate(0deg); background:linear-gradient(180deg,#b6dfc9,#8cc0a2)}
+  .leaf.c{height:60px; transform:translateX(-50%) rotate(26deg)}
+
+  /* ---------- motion ---------- */
+  @keyframes floaty{0%,100%{transform:translateY(0)}50%{transform:translateY(-8px)}}
+  @keyframes breathe{0%,100%{transform:translateX(-50%) scale(1)}50%{transform:translateX(-50%) scale(1.012,.988)}}
+  @keyframes groundPulse{0%,100%{transform:scaleX(1); opacity:.6}50%{transform:scaleX(.86); opacity:.42}}
+  @keyframes blink{
+    0%,91%,96%,100%{transform:scaleY(1); background:#fffaf0}
+    93.5%{transform:scaleY(.08); background:#4a3544}
+  }
+  @keyframes gaze{
+    0%,18%,100%{transform:translate(0,0)}
+    24%,38%{transform:translate(3px,1px)}
+    44%,58%{transform:translate(-3px,0)}
+    64%,78%{transform:translate(0,-1.5px)}
+  }
+  @keyframes earL{0%,86%,100%{transform:rotate(-14deg)}89%{transform:rotate(-4deg)}93%{transform:rotate(-18deg)}}
+  @keyframes earR{0%,84%,100%{transform:rotate(14deg)}88%{transform:rotate(4deg)}92%{transform:rotate(18deg)}}
+  @keyframes tailWag{0%,100%{transform:rotate(6deg)}50%{transform:rotate(-12deg)}}
+  @keyframes hop{
+    0%{transform:translateX(-50%) translateY(0) scale(1,1)}
+    28%{transform:translateX(-50%) translateY(-15px) scale(.96,1.05)}
+    54%{transform:translateX(-50%) translateY(0) scale(1.06,.93)}
+    76%{transform:translateX(-50%) translateY(-5px) scale(.99,1.02)}
+    100%{transform:translateX(-50%) translateY(0) scale(1,1)}
+  }
+  @keyframes spark{
+    0%{opacity:0; transform:translateY(4px) scale(.5)}
+    22%{opacity:1}
+    100%{opacity:0; transform:translateY(-46px) scale(1.05)}
+  }
+  @keyframes rise{
+    0%{opacity:0; transform:translateY(6px)}
+    100%{opacity:1; transform:none}
+  }
+  @keyframes dots{
+    0%,80%,100%{transform:translateY(0); opacity:.35}
+    40%{transform:translateY(-3px); opacity:1}
+  }
+
+  /* ---------- narrow screens: stack the desk ---------- */
+  @media (max-width:960px){
+    .scene{
+      grid-template-columns:1fr; justify-items:center;
+      gap:24px; min-height:0;
+      padding:28px 18px 46px;
+    }
+    .pad-window{justify-self:center; align-self:auto}
+    .buddy{justify-self:center; width:min(380px,100%); margin-top:4px}
+    .chat-log{height:min(300px,38vh)}
+    .plant,.desk-surface,.menu-note{display:none}
+  }
+  @media (max-width:600px){
+    .menubar{padding:0 14px; gap:10px}
+    .menu-right #menuDate,.menu-right .sep{display:none}
+    .paper::before{left:40px}
+    .paper-head{padding-left:52px; padding-right:18px; flex-wrap:wrap; gap:10px}
+    .sheet,.placeholder{padding-left:52px; padding-right:18px}
+    .window-foot{padding-left:52px; padding-right:16px}
+    .titlebar{padding:10px 12px; gap:8px}
+    .lights{width:46px}
+    .save-pill{min-width:78px}
+    .chat-log{height:240px}
+    .mochi{margin-top:0}
+  }
+
+  @media (prefers-reduced-motion:reduce){
+    *,*::before,*::after{
+      animation-duration:.001ms !important;
+      animation-iteration-count:1 !important;
+      transition-duration:.001ms !important;
+      scroll-behavior:auto !important;
+    }
+  }
+</style>
+</head>
+<body>
+<div class="desktop">
+  <div class="desk-surface" aria-hidden="true"></div>
+
+  <header class="menubar">
+    <div class="brand">
+      <span class="logo" aria-hidden="true">✎</span>
+      <span class="brand-name">Little Writer</span>
+    </div>
+    <div class="menu-note">a quiet desk for small thoughts</div>
+    <div class="menu-right">
+      <span id="menuDate"></span>
+      <span class="sep" aria-hidden="true"></span>
+      <span id="menuTime"></span>
+      <a class="hub" href="index.html">← hub</a>
+    </div>
+  </header>
+
+  <main class="scene">
+    <div class="plant" aria-hidden="true">
+      <span class="leaf a"></span>
+      <span class="leaf b"></span>
+      <span class="leaf c"></span>
+      <span class="pot"></span>
+    </div>
+
+    <section class="pad-window" aria-label="Notebook">
+      <div class="titlebar">
+        <span class="lights" aria-hidden="true"><i></i><i></i><i></i></span>
+        <span class="win-title">a page for today</span>
+        <span class="save-pill" id="savePill">saved</span>
+      </div>
+
+      <div class="paper">
+        <div class="paper-head">
+          <div>
+            <p class="kicker" id="paperDate">today</p>
+            <h1>dear page,<span class="star" aria-hidden="true">✦</span></h1>
+          </div>
+          <div class="format" role="group" aria-label="Formatting">
+            <button type="button" id="boldBtn" data-cmd="bold" title="Bold (Ctrl/Cmd+B)" aria-label="Bold"><b>B</b></button>
+            <button type="button" id="italicBtn" data-cmd="italic" title="Italic (Ctrl/Cmd+I)" aria-label="Italic"><i>I</i></button>
+          </div>
+        </div>
+
+        <div class="sheet-wrap">
+          <div class="placeholder" id="placeholder">Start anywhere. Mochi is listening…</div>
+          <div class="sheet" id="sheet" contenteditable="true" spellcheck="true"
+               role="textbox" aria-multiline="true" aria-label="Your note"></div>
+        </div>
+      </div>
+
+      <footer class="window-foot">
+        <div class="foot-left">
+          <span id="wordCount">0 words</span>
+          <span class="foot-hint">enter to share · shift+enter for a new line</span>
+        </div>
+        <div class="foot-right">
+          <button type="button" class="ghost" id="newBtn">new page</button>
+          <button type="button" class="share" id="shareBtn">share with Mochi <span aria-hidden="true">→</span></button>
+        </div>
+      </footer>
+    </section>
+
+    <aside class="buddy" id="buddy" aria-label="Mochi, your local writing buddy">
+      <section class="chat-card" aria-label="Chat with Mochi">
+        <div class="chat-top">
+          <div class="chat-id">
+            <span class="chat-name">Mochi</span>
+            <span class="chat-sub">local writing buddy</span>
+          </div>
+          <button type="button" class="link-btn" id="clearChatBtn" title="Clear the chat, keep your page">clear chat</button>
+        </div>
+
+        <div class="chat-log" id="chatLog" role="log" aria-live="polite" aria-label="Conversation with Mochi"></div>
+
+        <div class="quick-row" id="quickRow">
+          <button type="button" class="quick" data-quick="brainstorm">✦ brainstorm</button>
+          <button type="button" class="quick" data-quick="feedback">read my page</button>
+          <button type="button" class="quick" data-quick="stuck">I’m stuck</button>
+        </div>
+
+        <form class="chat-form" id="chatForm">
+          <input id="chatInput" type="text" autocomplete="off" placeholder="say something to Mochi…" aria-label="Message to Mochi">
+          <button type="submit" class="send-btn" aria-label="Send message">→</button>
+        </form>
+
+        <p class="disclaimer">a local writing buddy · not a live AI · writing help only</p>
+      </section>
+
+      <div class="mochi-slot">
+        <button type="button" class="mochi" id="mochi" aria-label="Give Mochi a pat" title="Give Mochi a pat">
+          <span class="tail" aria-hidden="true"></span>
+          <span class="ear l" aria-hidden="true"></span>
+          <span class="ear r" aria-hidden="true"></span>
+          <span class="bean" aria-hidden="true">
+            <span class="beret"></span>
+            <span class="eye l"><span class="ball"></span></span>
+            <span class="eye r"><span class="ball"></span></span>
+            <span class="blush l"></span>
+            <span class="blush r"></span>
+            <span class="mouth"></span>
+            <span class="paw l"></span>
+            <span class="paw r"></span>
+            <span class="pencil"></span>
+          </span>
+        </button>
+        <div class="ground" aria-hidden="true"></div>
+      </div>
+
+      <div class="sparkles" id="sparkles" aria-hidden="true"></div>
+    </aside>
+  </main>
+</div>
+
+<script>
+(() => {
+  "use strict";
+
+  const $ = (id) => document.getElementById(id);
+  const sheet = $("sheet");
+  const placeholder = $("placeholder");
+  const wordCount = $("wordCount");
+  const savePill = $("savePill");
+  const mochi = $("mochi");
+  const sparkles = $("sparkles");
+  const shareBtn = $("shareBtn");
+  const newBtn = $("newBtn");
+  const boldBtn = $("boldBtn");
+  const italicBtn = $("italicBtn");
+  const menuDate = $("menuDate");
+  const menuTime = $("menuTime");
+  const paperDate = $("paperDate");
+  const chatLog = $("chatLog");
+  const chatForm = $("chatForm");
+  const chatInput = $("chatInput");
+  const quickRow = $("quickRow");
+  const clearChatBtn = $("clearChatBtn");
+
+  const NOTE_KEY = "littlewriter.note.v1";
+  const CHAT_KEY = "littlewriter.chat.v1";
+  const MAX_CHAT = 30;
+  const reduceMotion = window.matchMedia("(prefers-reduced-motion: reduce)").matches;
+
+  const wait = (ms) => new Promise((r) => setTimeout(r, ms));
+  const pick = (arr) => arr[Math.floor(Math.random() * arr.length)];
+  const textOf = () => (sheet.innerText || "").replace(/\u00a0/g, " ").trim();
+
+  /* ---------- things Mochi says ---------- */
+  const PROMPTS = [
+    "What are you thinking about?",
+    "Tell me a story. Even a tiny one.",
+    "How was your day, really?",
+    "Describe the last thing that made you smile.",
+    "If today had a colour, what would it be?",
+    "One small thing you noticed today?",
+    "Write the first line. I’ll sit with you.",
+    "What’s on your mind right now?",
+    "A memory you don’t want to lose?",
+    "What would you tell a friend in your shoes?"
+  ];
+
+  const PATS = [
+    "Hehe. That tickles.",
+    "I’m right here. Take your time.",
+    "Pat pat. Now, one sentence?",
+    "You don’t have to write anything clever.",
+    "*happy little wobble*",
+    "I liked that. More pats, more words."
+  ];
+
+  const GREET = [
+    "I was hoping you’d stop by the desk.",
+    "The page is warm and the pencil is sharp. Want to write a little, or just talk?",
+    "I saved you the good seat. What’s on your mind?",
+    "Hello hello. I’m all ears — paper ears, but still."
+  ];
+
+  const HOW_ARE_YOU = [
+    "I’m a small bear made of CSS and good intentions, so: pretty good. How are you, really?",
+    "Happy, mostly. My beret is on straight and the page is warm. What about you?",
+    "A little sleepy, a lot curious. How’s your day going?",
+    "Good — better now that there’s someone at the desk. You?"
+  ];
+
+  const THANKS = [
+    "You’re welcome. I like reading with you.",
+    "Any time. Keep the page warm.",
+    "Of course. Want to keep going, or take a small break?",
+    "My pleasure. That’s what a writing buddy is for."
+  ];
+
+  const WHO = [
+    "I’m Mochi — a local writing buddy drawn in CSS. No internet, no real language model: just a small box of tricks and a soft spot for your sentences.",
+    "I live on this desk. I chat, nudge, and brainstorm, all offline. Writing help only — nothing official."
+  ];
+
+  const BYES = [
+    "Bye for now. Your page will be here when you’re back.",
+    "See you. I’ll mind the desk.",
+    "Night! I’ll keep the note safe."
+  ];
+
+  const FOLLOW_UPS = [
+    "Tell me more — what happened just before that?",
+    "Mm. What part of that feels like the real story?",
+    "I’m listening. What did it look like, or sound like?",
+    "Say more? Even a messy sentence is fine.",
+    "What would you want someone reading it to feel?",
+    "Okay. What’s the one detail you’d never leave out?",
+    "I’m better at questions than answers, but I’ll try: what do you think?"
+  ];
+
+  const HELP_BLANK = [
+    "Start with one true thing from today, even a boring one. Boring is a good door.",
+    "Try a first line about a place you know: the light, the smell, the sound.",
+    "Write the smallest moment you remember from this week. One or two lines. I’ll wait.",
+    "Begin with “I don’t know how to say this, but…” and keep going."
+  ];
+
+  const STARTERS = [
+    "The one small thing I noticed today was…",
+    "Nobody knew that…",
+    "It started with a sound: …",
+    "A place I keep going back to is…",
+    "The last time I laughed like that was…",
+    "If today had a colour, it would be…"
+  ];
+
+  const QUOTE_QUESTIONS = [
+    (p) => `I keep coming back to “${p}”. Is that from a memory, or did you invent it?`,
+    (p) => `“${p}” — what does that look like up close?`,
+    (p) => `Why “${p}”, of all the words you could have picked?`,
+    (p) => `There’s something behind “${p}”. What is it?`
+  ];
+
+  const keywordGroups = [
+    { id: "heavy", re: /\b(sad|tired|exhausted|lonely|stressed|anxious|worried|crying)\b|hard (day|week)/,
+      lines: ["That sounds heavy. I’m here — no rush.", "Thank you for telling me. I’ll sit with you.", "Some days are like that. One word at a time."] },
+    { id: "joy", re: /\b(happy|glad|great|excited|love|loved|smile|smiled|joy|proud)\b/,
+      lines: ["I can feel that from here. Lovely.", "Ooh, that made my beret wobble.", "Keep that one. It’s a good feeling."] },
+    { id: "nature", re: /\b(rain|sun|sunset|sky|tree|flower|bird|sea|ocean|moon|star|snow|wind)\b/,
+      lines: ["I can almost see it. Keep painting it.", "Mm, I like that picture.", "Tell me more about what it looked like."] },
+    { id: "story", re: /\b(story|once|chapter|character|dream|remember)\b/,
+      lines: ["A story! Don’t stop, I want to know what happens.", "Ooh, a beginning. Go on.", "I’m leaning in. What next?"] },
+    { id: "food", re: /\b(coffee|tea|cake|bread|soup|dinner|lunch|snack|hungry)\b/,
+      lines: ["Now I’m a little hungry. Tell me more.", "That sounds cosy.", "I hope it was good."] },
+    { id: "work", re: /\b(work|deadline|meeting|email|boss|project)\b/,
+      lines: ["Work thoughts. Put them here, then leave them on the page.", "That’s a lot to carry. One line is enough.", "Deep breath. What’s the next small thing?"] },
+    { id: "animals", re: /\b(cat|dog|puppy|kitten|pet)\b/,
+      lines: ["Animals make everything better. Go on.", "A little creature! I approve.", "Now I want to hear everything about them."] }
+  ];
+
+  /* ---------- story-spark themes (keyword -> idea templates) ---------- */
+  const THEMES = [
+    { id: "place",
+      re: /\b(beach|sea|ocean|shore|park|forest|woods|garden|kitchen|room|house|home|street|city|town|village|mountain|hill|river|lake|field|cafe|café|school|office|library|market|shop|store|station|balcony|roof|bridge|road|lane|island)\b/,
+      sparks: [
+        (w) => `Make “${w}” the whole world of the story. What’s missing from it?`,
+        (w) => `Two people share the ${w} for one hour. What do they both want?`,
+        (w) => `Something about the ${w} is about to change. Start one minute before it does.`
+      ] },
+    { id: "person",
+      re: /\b(mum|mom|mother|dad|father|sister|brother|friend|grandma|grandmother|grandpa|grandfather|teacher|neighbour|neighbor|stranger|girl|boy|woman|man|child|kid|baby|cat|dog|puppy|kitten)\b/,
+      sparks: [
+        (w) => `What does the ${w} want that they can’t say out loud?`,
+        (w) => `The ${w} gets one chance to change something. What do they do?`,
+        (w) => `Write the ${w}’s day from the moment they wake up.`
+      ] },
+    { id: "feeling",
+      re: /\b(happy|sad|tired|exhausted|lonely|stressed|anxious|worried|scared|afraid|angry|excited|nervous|calm|proud|grateful|hopeful|homesick|relieved|jealous|embarrassed|shy)\b/,
+      sparks: [
+        (w) => `You wrote “${w}”. What happened ten minutes before that feeling arrived?`,
+        (w) => `Give the ${w} feeling to someone doing something ordinary. What do they do differently?`,
+        (w) => `Write the moment just after the ${w} feeling lifts. What changes first?`
+      ] },
+    { id: "object",
+      re: /\b(key|letter|book|cup|mug|coffee|tea|phone|photo|photograph|ring|coat|jacket|shoe|shoes|notebook|pencil|pen|camera|plate|bread|cake|ticket|map|coin|umbrella|lamp|mirror|clock|box|bag|scarf|hat|glove|seed|stone|shell|jar)\b/,
+      sparks: [
+        (w) => `Who does the ${w} belong to, and why can’t they let it go?`,
+        (w) => `The ${w} turns up somewhere it shouldn’t be. Who finds it?`,
+        (w) => `Describe the ${w} without naming it until the last line.`
+      ] },
+    { id: "time",
+      re: /\b(morning|afternoon|evening|night|midnight|dawn|dusk|sunrise|sunset|yesterday|tomorrow|today|summer|winter|autumn|fall|spring|birthday|monday|tuesday|wednesday|thursday|friday|saturday|sunday|week|month|year|childhood)\b/,
+      sparks: [
+        (w) => `What if this happened on a ${w} that keeps repeating?`,
+        (w) => `Write the same ${w} twice: once as a child, once now.`,
+        (w) => `Start at the end of the ${w} and work backwards.`
+      ] }
+  ];
+
+  const GENERAL_SPARKS = [
+    "A character finds a key that doesn’t fit any door in the house.",
+    "Two strangers wait for the same late train, and one of them is lying.",
+    "Write a scene that happens entirely in a lift stuck between floors.",
+    "Something small is missing from a room, and only one person notices.",
+    "A letter arrives thirty years late. Who opens it?",
+    "Describe a familiar place as if you’re seeing it for the last time."
+  ];
+
+  const PUSH_QUESTIONS = {
+    place: "So: who walks into that place first, and what do they want?",
+    person: "What does that person want that they can’t say out loud?",
+    feeling: "What happened right before that feeling arrived?",
+    object: "Who does it belong to, and why can’t they let it go?",
+    time: "What’s different about that hour from the one before it?",
+    general: "What’s the first small beat of that story?"
+  };
+
+  /* ---------- state ---------- */
+  let saveTimer = null;
+  let hopTimer = null;
+  let happyTimer = null;
+  let curiousTimer = null;
+  let confirmTimer = null;
+  let clearConfirmTimer = null;
+  let confirmingNew = false;
+  let confirmingClear = false;
+  let lastSaid = 0;
+  let lastInteraction = Date.now();
+  let lastReactionAt = 0;
+  let lastCommentLen = 0;
+  const firedKeywords = new Set();
+  const lastPicked = new Map();
+
+  let chat = [];
+  let sparks = [];
+  let typingRow = null;
+  let chatChain = Promise.resolve();
+
+  /* ---------- storage ---------- */
+  // Pasted HTML is stripped to text on paste; this is a light belt-and-braces
+  // clean for whatever the browser may have written into the note itself.
+  function safeHtml(html){
+    const box = document.createElement("div");
+    box.innerHTML = html;
+    box.querySelectorAll("script,style,link,img,iframe,object,embed").forEach((n) => n.remove());
+    box.querySelectorAll("*").forEach((el) => {
+      Array.from(el.attributes).forEach((attr) => {
+        if (/^on/i.test(attr.name) || attr.name === "src" ||
+            (attr.name === "href" && /^javascript:/i.test(attr.value))) {
+          el.removeAttribute(attr.name);
+        }
+      });
+    });
+    return box.innerHTML;
+  }
+
+  function restoreNote(){
+    try {
+      const raw = localStorage.getItem(NOTE_KEY);
+      if (!raw) return false;
+      const data = JSON.parse(raw);
+      if (!data || typeof data.html !== "string" || !data.html.trim()) return false;
+      sheet.innerHTML = safeHtml(data.html);
+      return true;
+    } catch (err) {
+      savePill.textContent = "not saved";
+      savePill.classList.add("err");
+      return false;
+    }
+  }
+
+  function saveNow(){
+    try {
+      localStorage.setItem(NOTE_KEY, JSON.stringify({ html: sheet.innerHTML, at: Date.now() }));
+      savePill.textContent = "saved";
+      savePill.classList.remove("dirty", "err");
+    } catch (err) {
+      savePill.textContent = "not saved";
+      savePill.classList.add("err");
+    }
+  }
+
+  function queueSave(){
+    savePill.textContent = "saving…";
+    savePill.classList.add("dirty");
+    clearTimeout(saveTimer);
+    saveTimer = setTimeout(saveNow, 650);
+  }
+
+  function updateCount(){
+    const t = textOf();
+    const n = t ? t.split(/\s+/).filter(Boolean).length : 0;
+    wordCount.textContent = n === 1 ? "1 word" : n + " words";
+    placeholder.classList.toggle("hide", !!t);
+  }
+
+  function saveChat(){
+    try {
+      localStorage.setItem(CHAT_KEY, JSON.stringify({
+        messages: chat.slice(-MAX_CHAT),
+        sparks: sparks.slice(0, 3)
+      }));
+    } catch (err) { /* storage unavailable — the chat still works for this visit */ }
+  }
+
+  function restoreChat(){
+    try {
+      const raw = localStorage.getItem(CHAT_KEY);
+      if (!raw) return false;
+      const data = JSON.parse(raw);
+      if (!data || !Array.isArray(data.messages)) return false;
+      chat = data.messages
+        .filter((m) => m && typeof m.text === "string" &&
+          (m.who === "you" || m.who === "mochi" || m.who === "share"))
+        .slice(-MAX_CHAT);
+      sparks = Array.isArray(data.sparks)
+        ? data.sparks.filter((s) => s && typeof s.text === "string" && typeof s.theme === "string").slice(0, 3)
+        : [];
+      return chat.length > 0;
+    } catch (err) { return false; }
+  }
+
+  /* ---------- chat rendering ---------- */
+  function scrollChat(){
+    const to = chatLog.scrollHeight;
+    try { chatLog.scrollTo({ top: to, behavior: "instant" }); }
+    catch (err) { chatLog.scrollTop = to; }
+  }
+
+  function messageNode(m){
+    const row = document.createElement("div");
+    row.className = "msg " + (m.who === "you" ? "you" : m.who === "share" ? "share" : "mochi");
+
+    if (m.who === "mochi") {
+      const mini = document.createElement("span");
+      mini.className = "mini";
+      mini.setAttribute("aria-hidden", "true");
+      mini.textContent = "M";
+      row.append(mini);
+    }
+
+    const bubble = document.createElement("div");
+    bubble.className = "bubble";
+    bubble.textContent = m.text;
+    row.append(bubble);
+    return row;
+  }
+
+  function renderChat(){
+    chatLog.textContent = "";
+    typingRow = null;
+    chat.forEach((m) => chatLog.append(messageNode(m)));
+    scrollChat();
+  }
+
+  function addMessage(who, text){
+    if (!text) return null;
+    const m = { who, text, ts: Date.now() };
+    chat.push(m);
+    if (chat.length > MAX_CHAT) {
+      chat = chat.slice(-MAX_CHAT);
+      while (chatLog.children.length > chat.length) chatLog.firstElementChild.remove();
+    }
+    chatLog.append(messageNode(m));
+    scrollChat();
+    saveChat();
+    return m;
+  }
+
+  function showTyping(on){
+    if (on) {
+      if (typingRow) return;
+      typingRow = document.createElement("div");
+      typingRow.className = "msg mochi";
+      typingRow.innerHTML =
+        '<span class="mini" aria-hidden="true">M</span>' +
+        '<div class="bubble typing" role="status" aria-label="Mochi is typing"><i></i><i></i><i></i></div>';
+      chatLog.append(typingRow);
+      scrollChat();
+    } else if (typingRow) {
+      typingRow.remove();
+      typingRow = null;
+    }
+  }
+
+  function addMochi(text, opts = {}){
+    const last = chat[chat.length - 1];
+    if (last && last.who === "mochi" && last.text === text) return;
+    addMessage("mochi", text);
+    lastSaid = Date.now();
+    if (opts.hop) hopUp();
+    if (opts.sparkle && !reduceMotion) sparkleBurst();
+    if (opts.happy === false) {
+      clearTimeout(happyTimer);
+      mochi.classList.remove("happy");
+    } else {
+      setHappy(2400);
+    }
+  }
+
+  async function sayLines(lines, opts = {}){
+    for (let i = 0; i < lines.length; i++) {
+      if (!lines[i]) continue;
+      showTyping(true);
+      await wait(i === 0 ? 430 + Math.random() * 430 : 380 + Math.random() * 360);
+      showTyping(false);
+      addMochi(lines[i], i === lines.length - 1 ? opts : {});
+    }
+  }
+
+  function enqueue(fn){
+    chatChain = chatChain.then(fn).catch((err) => console.error("Mochi:", err));
+  }
+
+  function sendChat(raw){
+    const text = String(raw || "").replace(/\s+/g, " ").trim();
+    if (!text) return;
+    chatInput.value = "";
+    lastInteraction = Date.now();
+    addMessage("you", text);
+    enqueue(() => handleChat(text));
+  }
+
+  /* ---------- voice helpers ---------- */
+  function pickFresh(key, arr){
+    if (!arr.length) return "";
+    if (arr.length === 1) return arr[0];
+    let i = Math.floor(Math.random() * arr.length);
+    if (lastPicked.get(key) === i) {
+      i = (i + 1 + Math.floor(Math.random() * (arr.length - 1))) % arr.length;
+    }
+    lastPicked.set(key, i);
+    return arr[i];
+  }
+
+  function nextPrompt(){
+    return pickFresh("prompt", PROMPTS);
+  }
+
+  function partOfDay(){
+    const h = new Date().getHours();
+    return h < 5 ? "You’re up late" : h < 12 ? "Morning" : h < 18 ? "Hey" : "Evening";
+  }
+
+  function lastWords(t, n){
+    const words = t.trim().split(/\s+/).filter(Boolean);
+    return words.slice(-n).join(" ").replace(/[.!?,;:]+$/, "");
+  }
+
+  /* ---------- feedback on the note ---------- */
+  // Content words exclude grammar/filler so a quote feels like a real detail
+  // from the page rather than "the" or "something".
+  const STOP = new Set(("the a an and or but so of to in on at for with from by as is are was were be been being it its " +
+    "this that these those i you he she they we me my your his her their our not no yes just very really about into " +
+    "over under after before then than when what where who why how all any some one two three there here could would " +
+    "should can will shall may might must have has had do does did done going gone get got make made like something " +
+    "anything nothing everything someone anyone everyone maybe probably actually around because while though through " +
+    "without another people things thing stuff bit lot kind sort still just very really then now also only even too " +
+    "again already soon almost never always").split(" "));
+
+  function contentWords(t){
+    return (t.match(/[A-Za-z][A-Za-z'’-]*/g) || [])
+      .filter((w) => w.length >= 3 && !STOP.has(w.toLowerCase()));
+  }
+
+  function phraseAround(text, word){
+    const idx = text.indexOf(word);
+    if (idx < 0) return word;
+    const determiner = /^(the|a|an|my|your|his|her|their|our|this|that|these|those)$/i;
+    const before = text.slice(0, idx).match(/([A-Za-z][A-Za-z'’-]*)\s+$/);
+    const after = text.slice(idx + word.length).match(/^\s+([A-Za-z][A-Za-z'’-]*)/);
+    if (before) {
+      const prev = before[1];
+      if (determiner.test(prev) || !STOP.has(prev.toLowerCase())) return `${prev} ${word}`;
+    }
+    if (after && !STOP.has(after[1].toLowerCase())) return `${word} ${after[1]}`;
+    return word;
+  }
+
+  function quoteFrom(t){
+    const words = [...new Set(contentWords(t))];
+    if (!words.length) return "";
+    const longer = words.filter((w) => w.length >= 5).sort((a, b) => b.length - a.length);
+    const pool = longer.length ? longer.slice(0, 4) : words;
+    return phraseAround(t, pick(pool));
+  }
+
+  function lengthShape(n){
+    if (n < 12) return "a line or so";
+    if (n < 45) return "a short paragraph";
+    if (n < 120) return "a couple of paragraphs";
+    return "a full page";
+  }
+
+  function suggestionFor(t, n){
+    const lower = t.toLowerCase();
+    const feeling = /\b(happy|sad|scared|afraid|angry|tired|lonely|excited|nervous|calm|proud|grateful|hopeful|homesick|relieved|jealous|embarrassed|shy|worried|anxious|love|loved|miss|missed|warm|cold|safe)\b/;
+    const place = /\b(room|kitchen|garden|street|city|town|park|beach|forest|woods|school|office|cafe|café|house|home|station|train|bus|car|roof|balcony|river|lake|sea|ocean|hill|field|shop|store|library|hospital|platform|market|bridge|road|lane|bed|window|door)\b/;
+    if (!feeling.test(lower)) return "Add one feeling — not what happened, but how it actually felt.";
+    if (!place.test(lower)) return "Tell me where this happens. One detail about the room, the light, or the weather.";
+    if (n < 25) return "Give it one more sentence: what happened right after that?";
+    return "Pick one thing you can see or hear in this scene and describe it a little closer.";
+  }
+
+  function feedbackLines(t){
+    const n = t.split(/\s+/).filter(Boolean).length;
+    const shape = lengthShape(n);
+    const count = n === 1 ? "1 word" : n + " words";
+    const phrase = quoteFrom(t);
+    const first = phrase
+      ? `That’s ${shape} — about ${count}. ${pickFresh("fbq", QUOTE_QUESTIONS)(phrase)}`
+      : `That’s ${shape} — about ${count}. ${pickFresh("fbp", [
+          "There’s something here. Tell me what the heart of it is.",
+          "I read all of it. What matters most in there?"
+        ])}`;
+    return [first, `One nudge: ${suggestionFor(t, n)}`];
+  }
+
+  function emptyFeedbackLines(){
+    return [
+      "The page is still blank, so I won’t invent feedback. Even one line gives me something to work with.",
+      `Try: “${pickFresh("starter", STARTERS)}”`
+    ];
+  }
+
+  /* ---------- brainstorming ---------- */
+  function findThemes(t){
+    const lower = t.toLowerCase();
+    const found = [];
+    for (const theme of THEMES) {
+      const m = lower.match(theme.re);
+      if (m) found.push({ theme, word: m[0] });
+    }
+    return found;
+  }
+
+  function buildSparks(t){
+    const found = findThemes(t);
+    const out = [];
+    const take = (fns) => fns.splice(Math.floor(Math.random() * fns.length), 1)[0];
+    if (found.length) {
+      const first = found[0];
+      const second = found.find((f) => f.theme.id !== first.theme.id);
+      const firstFns = first.theme.sparks.slice();
+      out.push({ text: take(firstFns)(first.word), theme: first.theme.id, word: first.word });
+      if (second) {
+        const secondFns = second.theme.sparks.slice();
+        out.push({ text: take(secondFns)(second.word), theme: second.theme.id, word: second.word });
+      }
+      out.push({ text: take(firstFns)(first.word), theme: first.theme.id, word: first.word });
+    } else {
+      const words = [...new Set(contentWords(t))].filter((w) => w.length >= 4);
+      if (words.length) {
+        const w = pick(words);
+        out.push({ text: `Start with “${w}” and write the line that comes right after it.`, theme: "general", word: w });
+      }
+    }
+    if (out.length < 3) {
+      const pool = GENERAL_SPARKS.slice();
+      while (out.length < 3 && pool.length) {
+        out.push({ text: pool.splice(Math.floor(Math.random() * pool.length), 1)[0], theme: "general", word: "" });
+      }
+    }
+    return out;
+  }
+
+  function brainstormLines(intro){
+    const t = textOf();
+    sparks = buildSparks(t);
+    saveChat();
+    const onPage = t.length > 0;
+    return [
+      intro || (onPage
+        ? "Let’s stretch what’s already on your page. Pick one — say “the second one” — and I’ll push it further:"
+        : "Your page is quiet, so here are three starters. Pick one — say “the second one” — and we’ll grow it:"),
+      ...sparks.map((s, i) => `${i + 1}. ${s.text}`)
+    ];
+  }
+
+  // A spark pick is an ordinal ("second") either leaned on ("I like it") or on
+  // its own ("second one"), so ordinary uses like "at first I was scared" skip.
+  function sparkIndex(text){
+    if (!sparks.length) return -1;
+    const lower = text.toLowerCase();
+    const word = lower.match(/\b(first|second|third|last)\b/);
+    const strongNum = lower.match(/\b(?:number\s*|#\s*)([123])\b/);
+    const bareNum = lower.match(/\b([123])\b/);
+    const leaning = /\b(like|love|prefer|pick|choose|go with|that one|this one|let'?s do)\b/.test(lower);
+    const short = lower.split(/\s+/).filter(Boolean).length <= 5;
+    if (!word && !strongNum && !(bareNum && leaning)) return -1;
+    if (!leaning && !short) return -1;
+    if (word) {
+      if (word[1] === "last") return sparks.length - 1;
+      return { first: 0, second: 1, third: 2 }[word[1]];
+    }
+    return Math.min(Number((strongNum || bareNum)[1]) - 1, sparks.length - 1);
+  }
+
+  function sparkLines(i){
+    const s = sparks[i];
+    if (!s) return ["I lost that one. Ask me to brainstorm again and I’ll lay them out fresh."];
+    return [
+      `Ooh, the ${["first", "second", "third"][i] || "last"} one. “${s.text}”`,
+      PUSH_QUESTIONS[s.theme] || PUSH_QUESTIONS.general
+    ];
+  }
+
+  /* ---------- rule-based chat ---------- */
+  function classifyChat(text){
+    const lower = text.toLowerCase().replace(/[’]/g, "'");
+    if (sparkIndex(text) >= 0) return "spark";
+    if (/\b(feedback|how does (it|this) (sound|read)|what do you think|thoughts on|give it a read|read (my|the) (page|note)|check (my|the) (page|note)|look at (my|the) (page|note))\b/.test(lower)) return "feedback";
+    if (/\b(brainstorm|ideas?|what if|help me think|stuck|inspire me|prompt me)\b/.test(lower)) return "brainstorm";
+    if (/^(hi|hey|hello|heya|hiya|yo|howdy|gm|good morning|good afternoon|good evening)\b/.test(lower)) return "greet";
+    if (/(how are you|how's it going|hows it going|how have you been|how do you feel|you ok|you okay|how are things)/.test(lower)) return "howareyou";
+    if (/\b(thanks|thank you|tysm|thx)\b/.test(lower)) return "thanks";
+    if (/\b(who are you|what are you|are you (a )?(real )?(ai|bot|robot)|your name)\b/.test(lower)) return "who";
+    if (/\b(help me write|help me start|how do i (start|write)|what should i write|writing help|i want to write|i'?m trying to write)\b/.test(lower)) return "helpwrite";
+    if (/^(bye|goodnight|good night|see ya|later|gotta go|goodbye)\b/.test(lower)) return "bye";
+    return "fallback";
+  }
+
+  function helpWriteLines(){
+    const t = textOf();
+    if (t) {
+      const tail = lastWords(t, 7);
+      return [pickFresh("helpnote", [
+        `You already have a start: “${tail}”. What happens one minute after that?`,
+        `Read your last line back — “${tail}”. What does it want next?`,
+        `Stay with “${tail}”. Add one sentence that answers it.`
+      ])];
+    }
+    return [pickFresh("helpblank", HELP_BLANK)];
+  }
+
+  function fallbackLine(text){
+    const words = [...new Set(contentWords(text))];
+    if (words.length && Math.random() < 0.4) {
+      const w = pick(words);
+      if (w.length <= 14) return `“${w}” — say more about that. What’s the story there?`;
+    }
+    return pickFresh("fallback", FOLLOW_UPS);
+  }
+
+  function handleChat(text){
+    const intent = classifyChat(text);
+    if (intent === "spark") return sayLines(sparkLines(sparkIndex(text)), { happy: true });
+    if (intent === "feedback") {
+      const t = textOf();
+      return sayLines(t ? feedbackLines(t) : emptyFeedbackLines(), { sparkle: true, happy: true });
+    }
+    if (intent === "brainstorm") {
+      const stuck = /\bstuck\b/.test(text.toLowerCase());
+      return sayLines(brainstormLines(stuck ? "Stuck is allowed. Let’s shake something loose — pick one and I’ll push it:" : ""), { sparkle: true, happy: true });
+    }
+    if (intent === "greet") {
+      return sayLines([`${partOfDay()}. ${pickFresh("greet", GREET)}`], { hop: true });
+    }
+    if (intent === "howareyou") return sayLines([pickFresh("how", HOW_ARE_YOU)], { happy: true });
+    if (intent === "thanks") return sayLines([pickFresh("thanks", THANKS)], { happy: true });
+    if (intent === "who") return sayLines([pickFresh("who", WHO)]);
+    if (intent === "helpwrite") return sayLines(helpWriteLines(), { happy: true });
+    if (intent === "bye") return sayLines([pickFresh("bye", BYES)]);
+    return sayLines([fallbackLine(text)], { happy: true });
+  }
+
+  /* ---------- share the note with Mochi ---------- */
+  function shareNote(){
+    const t = textOf();
+    lastInteraction = Date.now();
+    lastReactionAt = Date.now();
+    lastCommentLen = t.length;
+    addMessage("share", "you shared the page");
+    if (!t) {
+      enqueue(() => sayLines(emptyFeedbackLines()));
+      return;
+    }
+    enqueue(() => sayLines(feedbackLines(t), { sparkle: true, happy: true }));
+  }
+
+  /* ---------- Mochi's body language ---------- */
+  function hopUp(){
+    mochi.classList.remove("hop");
+    void mochi.offsetWidth; // restart the CSS animation
+    mochi.classList.add("hop");
+    clearTimeout(hopTimer);
+    hopTimer = setTimeout(() => mochi.classList.remove("hop"), 640);
+  }
+
+  function setHappy(ms = 2300){
+    mochi.classList.add("happy");
+    clearTimeout(happyTimer);
+    happyTimer = setTimeout(() => mochi.classList.remove("happy"), ms);
+  }
+
+  function sparkleBurst(){
+    const glyphs = ["✦", "✧", "♥", "·"];
+    for (let i = 0; i < 7; i++) {
+      const s = document.createElement("span");
+      s.className = "sparkle";
+      s.textContent = pick(glyphs);
+      s.style.left = (24 + Math.random() * 132) + "px";
+      s.style.bottom = (8 + Math.random() * 62) + "px";
+      s.style.fontSize = (10 + Math.random() * 8) + "px";
+      s.style.animationDelay = (Math.random() * 0.18) + "s";
+      sparkles.append(s);
+      setTimeout(() => s.remove(), 1500);
+    }
+  }
+
+  /* ---------- live reactions while typing ---------- */
+  function checkKeywords(t){
+    const now = Date.now();
+    if (now - lastReactionAt < 3000) return false;
+    const lower = t.toLowerCase();
+    for (const group of keywordGroups) {
+      if (firedKeywords.has(group.id)) continue;
+      if (group.re.test(lower)) {
+        firedKeywords.add(group.id);
+        lastCommentLen = t.length;
+        lastReactionAt = now;
+        lastSaid = now;
+        enqueue(() => addMochi(pick(group.lines), { happy: group.id !== "heavy" }));
+        return true;
+      }
+    }
+    return false;
+  }
+
+  function updateFormatButtons(){
+    if (document.activeElement !== sheet) {
+      boldBtn.classList.remove("active");
+      italicBtn.classList.remove("active");
+      return;
+    }
+    try {
+      boldBtn.classList.toggle("active", document.queryCommandState("bold"));
+      italicBtn.classList.toggle("active", document.queryCommandState("italic"));
+    } catch (err) { /* execCommand is old but still the simplest here */ }
+  }
+
+  /* ---------- notepad wiring ---------- */
+  sheet.addEventListener("input", () => {
+    lastInteraction = Date.now();
+    updateCount();
+    queueSave();
+    updateFormatButtons();
+    resetNewButton();
+
+    mochi.classList.add("curious");
+    clearTimeout(curiousTimer);
+    curiousTimer = setTimeout(() => mochi.classList.remove("curious"), 1300);
+
+    const t = textOf();
+    if (t) checkKeywords(t);
+  });
+
+  sheet.addEventListener("keydown", (e) => {
+    if (e.isComposing) return;
+    if (e.key === "Enter" && !e.shiftKey) {
+      e.preventDefault();
+      shareNote();
+    }
+  });
+
+  // keep pasted content plain: formatting comes from the buttons, not the clipboard
+  sheet.addEventListener("paste", (e) => {
+    const data = e.clipboardData || window.clipboardData;
+    if (!data) return; // let the browser handle it if the clipboard is unavailable
+    e.preventDefault();
+    const plain = data.getData("text");
+    if (plain) document.execCommand("insertText", false, plain);
+  });
+
+  /* ---------- formatting ---------- */
+  [boldBtn, italicBtn].forEach((btn) => {
+    btn.addEventListener("mousedown", (e) => e.preventDefault());
+    btn.addEventListener("click", () => {
+      sheet.focus();
+      try { document.execCommand(btn.dataset.cmd, false, null); } catch (err) {}
+      queueSave();
+      updateCount();
+      updateFormatButtons();
+    });
+  });
+  document.addEventListener("selectionchange", updateFormatButtons);
+
+  /* ---------- chat wiring ---------- */
+  chatForm.addEventListener("submit", (e) => {
+    e.preventDefault();
+    sendChat(chatInput.value);
+  });
+
+  quickRow.addEventListener("click", (e) => {
+    const btn = e.target.closest("button[data-quick]");
+    if (!btn) return;
+    if (btn.dataset.quick === "brainstorm") sendChat("Can we brainstorm?");
+    else if (btn.dataset.quick === "feedback") sendChat("Read my page and tell me what you think.");
+    else sendChat("I’m stuck.");
+  });
+
+  shareBtn.addEventListener("click", shareNote);
+
+  /* ---------- new page / clear chat ---------- */
+  function resetNewButton(){
+    if (!confirmingNew) return;
+    confirmingNew = false;
+    newBtn.classList.remove("confirm");
+    newBtn.textContent = "new page";
+    clearTimeout(confirmTimer);
+  }
+
+  newBtn.addEventListener("click", () => {
+    if (!textOf() && !chat.length) {
+      sheet.focus();
+      enqueue(() => sayLines(["This page is already blank. Start anywhere — I’m listening."]));
+      return;
+    }
+    if (!confirmingNew) {
+      confirmingNew = true;
+      newBtn.classList.add("confirm");
+      newBtn.textContent = "sure? tap again";
+      confirmTimer = setTimeout(resetNewButton, 3200);
+      return;
+    }
+    resetNewButton();
+    sheet.innerHTML = "";
+    firedKeywords.clear();
+    lastCommentLen = 0;
+    lastReactionAt = 0;
+    chat = [];
+    sparks = [];
+    updateCount();
+    saveNow();
+    saveChat();
+    renderChat();
+    addMochi("Fresh page and a fresh chat. What shall we begin with?", { hop: true, sparkle: true });
+    sheet.focus();
+  });
+
+  function resetClearButton(){
+    if (!confirmingClear) return;
+    confirmingClear = false;
+    clearChatBtn.classList.remove("confirm");
+    clearChatBtn.textContent = "clear chat";
+    clearTimeout(clearConfirmTimer);
+  }
+
+  clearChatBtn.addEventListener("click", () => {
+    if (!chat.length) {
+      enqueue(() => sayLines(["The chat is already empty, but your page is right where you left it."]));
+      return;
+    }
+    if (!confirmingClear) {
+      confirmingClear = true;
+      clearChatBtn.classList.add("confirm");
+      clearChatBtn.textContent = "sure?";
+      clearConfirmTimer = setTimeout(resetClearButton, 3200);
+      return;
+    }
+    resetClearButton();
+    chat = [];
+    sparks = [];
+    renderChat();
+    saveChat();
+    addMochi("Clean chat. Your page is untouched — not a word moved.", { hop: true });
+  });
+
+  /* ---------- pat Mochi ---------- */
+  mochi.addEventListener("click", () => {
+    lastInteraction = Date.now();
+    enqueue(() => sayLines(
+      [Math.random() < 0.55 ? pickFresh("pat", PATS) : nextPrompt()],
+      { hop: true, sparkle: true }
+    ));
+  });
+
+  /* ---------- clock in the menu bar ---------- */
+  function tick(){
+    const now = new Date();
+    menuDate.textContent = now.toLocaleDateString(undefined, {
+      weekday: "short", month: "short", day: "numeric"
+    });
+    menuTime.textContent = now.toLocaleTimeString(undefined, {
+      hour: "numeric", minute: "2-digit"
+    });
+    paperDate.textContent = now.toLocaleDateString(undefined, {
+      weekday: "long", month: "long", day: "numeric"
+    });
+  }
+
+  /* ---------- a quiet prompt when the desk goes still ---------- */
+  setInterval(() => {
+    if (document.hidden) return;
+    const now = Date.now();
+    if (now - lastInteraction > 75000 && now - lastSaid > 70000) {
+      lastInteraction = now;
+      enqueue(() => sayLines([nextPrompt()], { hop: true }));
+    }
+  }, 15000);
+
+  /* ---------- boot ---------- */
+  const hadNote = restoreNote();
+  const hadChat = restoreChat();
+  renderChat();
+  tick();
+  updateCount();
+  lastCommentLen = textOf().length;
+  window.addEventListener("pagehide", () => { saveNow(); saveChat(); });
+
+  if (!hadChat) {
+    setTimeout(() => {
+      if (chat.length) return;
+      enqueue(() => sayLines([
+        hadNote
+          ? "Welcome back. I kept your page safe — and now we can talk about it too."
+          : `${partOfDay()}. I’m Mochi, your local writing buddy. Click me for a prompt, or just start typing and I’ll read along.`
+      ], { hop: true, sparkle: !hadNote }));
+    }, 650);
+  }
+})();
+</script>
+</body>
+</html>

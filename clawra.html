@@ -1,0 +1,1513 @@
+<!doctype html>
+<html lang="en">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width, initial-scale=1">
+<meta name="color-scheme" content="dark">
+<title>Clawra — Chief's apps</title>
+<style>
+  /* Clawra prototype: a chat with a virtual companion.
+     Everything (avatar, selfies) is drawn with CSS + canvas. No assets, no network. */
+  :root{
+    --bg:#080d18;
+    --panel:#0f1727;
+    --panel2:#131d31;
+    --line:#22304a;
+    --line2:#2c3d59;
+    --ink:#eef4ff;
+    --muted:#93a3bd;
+    --dim:#64748c;
+    --accent:#ff9db8;
+    --accent2:#7ee0d4;
+    --warm:#ffc78a;
+    --mono: ui-monospace, "SF Mono", Menlo, Consolas, "Liberation Mono", monospace;
+    --sans: -apple-system, BlinkMacSystemFont, "Segoe UI", Roboto, Helvetica, Arial, sans-serif;
+  }
+  *{box-sizing:border-box}
+  html,body{height:100%}
+  body{
+    margin:0;
+    background:
+      radial-gradient(1000px 620px at 12% -10%, #2a1b3d 0%, transparent 60%),
+      radial-gradient(820px 520px at 104% 4%, #103b3a 0%, transparent 55%),
+      var(--bg);
+    color:var(--ink);
+    font:14px/1.45 var(--sans);
+  }
+  /* faint texture so the page does not look flat */
+  body:before{
+    content:""; position:fixed; inset:0; pointer-events:none; opacity:.16;
+    background-image:linear-gradient(rgba(255,255,255,.03) 1px, transparent 1px);
+    background-size:100% 3px;
+  }
+  .app{max-width:1180px; margin:0 auto; padding:18px 18px 30px; position:relative}
+
+  .topbar{
+    display:flex; align-items:flex-end; justify-content:space-between; gap:16px;
+    padding:8px 4px 18px; border-bottom:1px solid var(--line); margin-bottom:18px;
+  }
+  .brand{display:flex; align-items:baseline; gap:14px; flex-wrap:wrap}
+  .brand h1{margin:0; font:700 26px/1.1 var(--mono); letter-spacing:.01em}
+  .brand h1 .dot{color:var(--accent)}
+  .brand .sub{color:var(--muted); font-size:13px}
+  .topbar-right{display:flex; align-items:center; gap:16px; flex-wrap:wrap; color:var(--muted); font-size:12px}
+  .live-pill{
+    display:inline-flex; align-items:center; gap:8px; padding:5px 10px; border-radius:999px;
+    border:1px solid #2c4a46; background:#0f1f1e; color:#9ad9d1;
+    font:11px/1 var(--mono); letter-spacing:.06em; text-transform:uppercase;
+  }
+  .live-pill .led{width:7px;height:7px;border-radius:50%;background:var(--accent2);box-shadow:0 0 0 3px rgba(126,224,212,.12)}
+  .back{color:var(--muted); text-decoration:none; font-size:12px; border-bottom:1px solid transparent}
+  .back:hover{color:var(--ink); border-bottom-color:var(--muted)}
+
+  .layout{display:grid; grid-template-columns:340px minmax(0,1fr); gap:18px; align-items:stretch}
+  @media (max-width:900px){
+    .layout{grid-template-columns:1fr}
+  }
+
+  .panel{
+    background:linear-gradient(180deg, rgba(255,255,255,.018), rgba(255,255,255,0)), var(--panel);
+    border:1px solid var(--line); border-radius:16px; overflow:hidden;
+  }
+  .panel-hd{
+    display:flex; align-items:center; justify-content:space-between; gap:12px; flex-wrap:wrap;
+    padding:13px 16px; border-bottom:1px solid var(--line); background:rgba(0,0,0,.14);
+  }
+  .hd-left{display:flex; align-items:center; gap:11px; min-width:0}
+  .hd-title{margin:0; font-size:14px; font-weight:700; letter-spacing:.01em}
+  .hd-sub{color:var(--dim); font-size:11.5px; margin-top:1px}
+  .pill{
+    display:inline-flex; align-items:center; gap:8px; padding:5px 11px; border-radius:999px;
+    border:1px solid var(--line2); background:#0d1524; color:#c6d3e6;
+    font:11px/1 var(--mono); letter-spacing:.06em; text-transform:uppercase;
+    transition:border-color .2s ease, color .2s ease;
+  }
+  .pill .dot{width:7px;height:7px;border-radius:50%;background:var(--accent2);transition:background .2s ease}
+  .pill .dot.typing{background:var(--warm); animation:pulse 1s ease-in-out infinite}
+  .pill .dot.camera{background:var(--accent); animation:pulse .7s ease-in-out infinite}
+  .pill.typing{border-color:#4a3b22;color:#f0cf9a}
+  .pill.camera{border-color:#4d2836;color:#ffc3d4}
+
+  /* ---------- persona panel ---------- */
+  .persona{display:flex; flex-direction:column; padding:16px; gap:14px}
+  .stage{
+    position:relative; height:252px; border-radius:14px; overflow:hidden;
+    background:
+      radial-gradient(240px 180px at 50% 108%, rgba(255,157,184,.20), transparent 70%),
+      radial-gradient(200px 140px at 20% 10%, rgba(126,224,212,.16), transparent 70%),
+      linear-gradient(180deg,#16203a,#0d1526);
+    border:1px solid var(--line);
+  }
+  .stage:after{
+    content:""; position:absolute; inset:0; pointer-events:none;
+    box-shadow:inset 0 -40px 60px -20px rgba(8,13,24,.85);
+  }
+  .bokeh{position:absolute; border-radius:50%; filter:blur(2px)}
+  .bokeh.b1{width:70px;height:70px;left:6%;top:12%;background:rgba(255,157,184,.16)}
+  .bokeh.b2{width:110px;height:110px;right:-8%;top:2%;background:rgba(126,224,212,.12)}
+  .bokeh.b3{width:46px;height:46px;right:14%;bottom:10%;background:rgba(255,199,138,.14)}
+
+  .char{position:absolute; left:50%; bottom:-4px; width:220px; height:242px; transform:translateX(-50%); animation:breathe 7s ease-in-out infinite}
+  .char .hair-back{
+    position:absolute; left:50%; top:4px; width:178px; height:214px; transform:translateX(-50%);
+    border-radius:89px 89px 70px 70px;
+    background:linear-gradient(180deg,#6d3f68,#3a2144);
+  }
+  .char .neck{position:absolute; left:50%; top:140px; width:40px; height:58px; transform:translateX(-50%); background:#e2b09a; border-radius:0 0 10px 10px}
+  .char .shoulders{
+    position:absolute; left:50%; bottom:0; width:222px; height:80px; transform:translateX(-50%);
+    border-radius:64px 64px 0 0 / 48px 48px 0 0;
+    background:linear-gradient(180deg,#4a8f88,#2a5f5b);
+    box-shadow:inset 0 10px 18px rgba(255,255,255,.08);
+  }
+  .char .face{
+    position:absolute; left:50%; top:30px; width:112px; height:128px; transform:translateX(-50%);
+    border-radius:54px 54px 50px 50px;
+    background:radial-gradient(circle at 46% 26%, #fbe3d3 0%, #efc2ab 68%, #e0a992 100%);
+    box-shadow:inset -9px -7px 20px rgba(180,110,100,.16);
+  }
+  .char .ear{position:absolute; top:54px; width:14px; height:22px; border-radius:50%; background:#e8b8a1}
+  .char .ear.l{left:-5px}
+  .char .ear.r{right:-5px}
+  .char .brow{position:absolute; top:32px; width:22px; height:4px; border-radius:3px; background:#6d3f68; opacity:.85}
+  .char .brow.l{left:22px; transform:rotate(-7deg)}
+  .char .brow.r{right:22px; transform:rotate(7deg)}
+  .char .eye{
+    position:absolute; top:44px; width:20px; height:14px; border-radius:50%;
+    background:#2a1d33; overflow:hidden; transform-origin:center;
+    animation:blink 6.5s infinite;
+  }
+  .char .eye.l{left:22px}
+  .char .eye.r{right:22px}
+  .char .eye span{position:absolute; top:2px; right:3px; width:6px; height:6px; border-radius:50%; background:#fff; opacity:.92}
+  .char .blush{position:absolute; top:64px; width:20px; height:11px; border-radius:50%; background:rgba(255,138,150,.42); filter:blur(1px)}
+  .char .blush.l{left:12px}
+  .char .blush.r{right:12px}
+  .char .nose{
+    position:absolute; top:62px; left:50%; width:7px; height:11px; transform:translateX(-50%) rotate(7deg);
+    border-right:2px solid rgba(190,120,110,.5); border-bottom:2px solid rgba(190,120,110,.4);
+    border-radius:0 0 7px 0;
+  }
+  .char .mouth{
+    position:absolute; top:84px; left:50%; width:27px; height:14px; transform:translateX(-50%);
+    border-radius:0 0 16px 16px; border-bottom:3px solid #c2536a;
+    background:linear-gradient(180deg, transparent 45%, rgba(190,70,95,.28));
+  }
+  .char .fringe{
+    position:absolute; left:50%; top:18px; width:124px; height:66px; transform:translateX(-50%);
+    border-radius:62px 62px 46px 30px / 56px 56px 62px 42px;
+    background:linear-gradient(180deg,#74436f,#4c2b50);
+    box-shadow:inset 0 -12px 16px rgba(0,0,0,.18);
+  }
+  .char .strand{position:absolute; top:72px; width:26px; height:152px; border-radius:13px; background:linear-gradient(180deg,#5c365a,#382040)}
+  .char .strand.l{left:34px; transform:rotate(3deg)}
+  .char .strand.r{right:34px; transform:rotate(-3deg)}
+
+  .who{display:flex; align-items:flex-start; justify-content:space-between; gap:10px; flex-wrap:wrap}
+  .who h2{margin:0; font-size:19px; letter-spacing:.01em; display:flex; align-items:center; gap:7px}
+  .verify{color:var(--accent2); font-size:13px}
+  .handle{color:var(--dim); font-size:11.5px; font-family:var(--mono); margin-top:2px}
+  .statusline{display:flex; align-items:center; gap:8px; font-size:12px; color:#cdd9ea}
+  .statusline .dot{width:8px; height:8px; border-radius:50%; background:var(--accent2); box-shadow:0 0 0 3px rgba(126,224,212,.14); transition:background .2s ease}
+  .statusline .dot.typing{background:var(--warm); box-shadow:0 0 0 3px rgba(255,199,138,.16); animation:pulse 1s ease-in-out infinite}
+  .statusline .dot.camera{background:var(--accent); box-shadow:0 0 0 3px rgba(255,157,184,.18); animation:pulse .7s ease-in-out infinite}
+  .mood{margin:0; color:var(--muted); font-size:12.5px; font-style:italic}
+  .tags{display:flex; gap:6px; flex-wrap:wrap}
+  .tag{font:10.5px/1 var(--mono); letter-spacing:.04em; padding:5px 8px; border-radius:999px; border:1px solid var(--line); color:var(--dim); background:#0c1422}
+  .stats{display:grid; grid-template-columns:1fr 1fr; gap:10px; margin-top:auto}
+  .stats div{border:1px solid var(--line); border-radius:11px; padding:9px 11px; background:#0c1421}
+  .stats b{display:block; font:700 17px/1.1 var(--mono); color:var(--ink)}
+  .stats span{font-size:10.5px; letter-spacing:.09em; text-transform:uppercase; color:var(--dim)}
+  .persona-note{font-size:11px; line-height:1.5; color:var(--dim); border-top:1px dashed var(--line); padding-top:11px}
+  .btn{
+    background:#162231; color:var(--ink); border:1px solid var(--line2); border-radius:9px;
+    padding:8px 11px; font:12px var(--mono); cursor:pointer; text-align:center;
+  }
+  .btn:hover{background:#1a2a3d; border-color:#3a5676}
+  .btn:active{transform:translateY(1px)}
+  .btn.ghost{background:transparent; color:var(--muted); border-color:var(--line)}
+  .btn.ghost:hover{color:var(--ink); border-color:var(--line2)}
+  @media (max-width:900px){
+    .stage{height:210px}
+    .persona{display:grid; grid-template-columns:auto 1fr; align-items:center; gap:16px}
+    .stage{grid-row:span 6; width:210px; height:210px}
+    .char{transform:translateX(-50%) scale(.86); transform-origin:bottom center}
+    .stats{grid-column:1 / -1}
+    .persona-note{grid-column:1 / -1}
+    .btn.ghost{grid-column:1 / -1}
+  }
+  @media (max-width:560px){
+    .persona{display:flex}
+    .stage{width:auto; height:220px}
+  }
+
+  /* ---------- chat panel ---------- */
+  .chat{display:flex; flex-direction:column; min-height:660px; height:calc(100vh - 118px); max-height:900px}
+  .mini{
+    width:28px; height:28px; border-radius:50%; flex:none;
+    background:linear-gradient(145deg,#8a4f86,#5b3560);
+    color:#ffe6d8; font:600 12px/28px var(--sans); text-align:center;
+    box-shadow:0 0 0 1px #2b3650;
+  }
+  .mini.big{width:32px; height:32px; line-height:32px; font-size:13px}
+
+  .log{
+    flex:1; min-height:0; overflow-y:auto; padding:18px 18px 10px;
+    display:flex; flex-direction:column; gap:14px; scroll-behavior:smooth;
+    background:
+      radial-gradient(600px 260px at 90% 0%, rgba(255,157,184,.05), transparent 70%),
+      radial-gradient(500px 240px at 0% 100%, rgba(126,224,212,.05), transparent 70%);
+  }
+  .log::-webkit-scrollbar{width:10px}
+  .log::-webkit-scrollbar-thumb{background:#22304a; border-radius:8px; border:3px solid #0f1727}
+
+  .msg{display:flex; gap:9px; align-items:flex-end; max-width:100%; animation:rise .22s ease-out}
+  .msg.you{justify-content:flex-end}
+  .stack{display:flex; flex-direction:column; max-width:min(78%, 560px); min-width:0}
+  .msg.you .stack{align-items:flex-end}
+  .bubble{
+    padding:10px 14px; border-radius:16px; font-size:14.5px; line-height:1.5;
+    word-break:break-word; white-space:pre-wrap;
+  }
+  .msg.her .bubble{
+    background:#152134; border:1px solid #24334d; color:#e8f0fb;
+    border-bottom-left-radius:5px;
+  }
+  .msg.you .bubble{
+    background:linear-gradient(180deg,#ffabc2,#ec7fa5); color:#2a1220;
+    border-bottom-right-radius:5px; border:1px solid #ffc0d2;
+    box-shadow:0 6px 18px rgba(236,127,165,.16);
+  }
+  .meta{font-size:10.5px; color:var(--dim); margin-top:4px; font-family:var(--mono); letter-spacing:.03em}
+
+  /* typing indicator */
+  .typing{display:flex; align-items:center; gap:5px; padding:13px 15px}
+  .typing i{width:6px; height:6px; border-radius:50%; background:#7d8fa9; animation:dots 1.1s infinite ease-in-out}
+  .typing i:nth-child(2){animation-delay:.15s}
+  .typing i:nth-child(3){animation-delay:.3s}
+
+  /* "taking a selfie" placeholder */
+  .developing{
+    display:flex; align-items:center; gap:11px; width:238px; padding:10px 12px;
+    border:1px solid #2b3a55; border-radius:13px; background:#121d2f;
+  }
+  .developing .cam{
+    position:relative; width:42px; height:42px; flex:none; border-radius:10px;
+    background:conic-gradient(from 0deg, #1b2740, rgba(255,157,184,.75), #1b2740 60%);
+    animation:spin 1.4s linear infinite;
+  }
+  .developing .cam:after{
+    content:""; position:absolute; inset:8px; border-radius:50%;
+    background:#0c1421; box-shadow:inset 0 0 0 2px #2c3d59;
+  }
+  .developing b{display:block; font-size:12.5px; font-weight:600; color:#f2dbe2}
+  .developing span{display:block; font-size:11px; color:var(--dim); margin-top:2px}
+  .developing .txt{min-width:0}
+
+  /* polaroid */
+  .polaroid{
+    margin:0; width:min(300px, 86%); background:#f6f1e6; padding:12px 12px 0;
+    border-radius:3px; transform:rotate(-1.4deg);
+    box-shadow:0 20px 44px rgba(0,0,0,.5), 0 2px 0 rgba(255,255,255,.35) inset;
+    position:relative;
+  }
+  .polaroid:before{
+    content:""; position:absolute; top:-11px; left:50%; width:86px; height:24px;
+    transform:translateX(-50%) rotate(2deg);
+    background:rgba(240,238,226,.55); box-shadow:0 1px 3px rgba(0,0,0,.25);
+  }
+  .polaroid .photo{position:relative; background:#0b0d14; border-radius:2px; overflow:hidden}
+  .polaroid canvas{display:block; width:100%; height:auto}
+  .polaroid figcaption{padding:9px 3px 13px; color:#3b3348; font-size:12px; line-height:1.4}
+  .cap-name{font-weight:700; color:#2b2438; font-size:12.5px}
+  .cap-time{font:10px var(--mono); letter-spacing:.05em; text-transform:uppercase; color:#8a8098; margin-left:6px}
+  .cap-hint{display:block; margin-top:3px; font-style:italic; color:#5c5470; font-size:12px}
+
+  /* composer */
+  .composer{border-top:1px solid var(--line); padding:11px 14px 13px; background:rgba(0,0,0,.16)}
+  .quick{display:flex; gap:7px; overflow-x:auto; padding-bottom:9px; scrollbar-width:none}
+  .quick::-webkit-scrollbar{display:none}
+  .quick button{
+    flex:none; background:#0e1829; color:#b9c8dd; border:1px solid var(--line); border-radius:999px;
+    padding:6px 11px; font:11.5px var(--sans); cursor:pointer; white-space:nowrap;
+  }
+  .quick button:hover{color:#fff; border-color:#3d587c; background:#152238}
+  .inputrow{display:flex; gap:9px; align-items:center}
+  .inputrow input{
+    flex:1; min-width:0; background:#0b131f; color:var(--ink); border:1px solid var(--line2);
+    border-radius:12px; padding:11px 13px; font:14px var(--sans); outline:none;
+  }
+  .inputrow input::placeholder{color:#64748c}
+  .inputrow input:focus{border-color:#7a4a61; box-shadow:0 0 0 3px rgba(255,157,184,.10)}
+  .send{
+    flex:none; display:grid; place-items:center; width:44px; height:44px; border-radius:12px;
+    border:1px solid #ffc0d2; background:linear-gradient(180deg,#ffabc2,#ec7fa5);
+    color:#2a1220; cursor:pointer;
+  }
+  .send:hover{filter:brightness(1.05)}
+  .send:active{transform:translateY(1px)}
+  .send svg{width:19px; height:19px; display:block}
+  .hint{margin-top:8px; font-size:10.5px; color:var(--dim); text-align:center}
+
+  /* On narrow screens the two panels stack; give the log its own scroll area
+     (flex:none keeps the explicit height from being collapsed by flex:1). */
+  @media (max-width:900px){
+    .chat{height:auto; min-height:0}
+    .log{height:min(62vh, 620px); flex:none}
+  }
+
+  footer{margin-top:22px; color:var(--dim); font-size:12px; border-top:1px solid var(--line); padding-top:16px; display:flex; justify-content:space-between; gap:12px; flex-wrap:wrap}
+  footer a{color:var(--muted); text-decoration:none; border-bottom:1px dotted var(--line2)}
+  footer a:hover{color:var(--ink)}
+
+  @keyframes blink{0%,93%,100%{transform:scaleY(1)}96%{transform:scaleY(.08)}}
+  @keyframes breathe{0%,100%{transform:translateX(-50%) translateY(0)}50%{transform:translateX(-50%) translateY(-3px)}}
+  @keyframes pulse{0%,100%{transform:scale(1);opacity:1}50%{transform:scale(1.35);opacity:.7}}
+  @keyframes dots{0%,80%,100%{transform:translateY(0);opacity:.5}40%{transform:translateY(-4px);opacity:1}}
+  @keyframes spin{to{transform:rotate(360deg)}}
+  @keyframes rise{from{opacity:0; transform:translateY(6px)}to{opacity:1; transform:none}}
+  @media (prefers-reduced-motion:reduce){
+    *{animation:none !important}
+    .log{scroll-behavior:auto}
+  }
+</style>
+</head>
+<body>
+<div class="app">
+  <header class="topbar">
+    <div class="brand">
+      <h1>Clawra<span class="dot">.</span></h1>
+      <span class="sub">virtual companion · look-and-feel prototype</span>
+    </div>
+    <div class="topbar-right">
+      <span class="live-pill"><span class="led"></span>local mock</span>
+      <a class="back" href="index.html">← hub</a>
+    </div>
+  </header>
+
+  <main class="layout">
+    <!-- companion persona -->
+    <aside class="panel persona" aria-label="Companion">
+      <div class="stage" aria-hidden="true">
+        <div class="bokeh b1"></div>
+        <div class="bokeh b2"></div>
+        <div class="bokeh b3"></div>
+        <!-- The avatar is pure CSS shapes: hair, face, eyes, fringe. -->
+        <div class="char">
+          <div class="hair-back"></div>
+          <div class="neck"></div>
+          <div class="shoulders"></div>
+          <div class="face">
+            <div class="ear l"></div>
+            <div class="ear r"></div>
+            <div class="brow l"></div>
+            <div class="brow r"></div>
+            <div class="eye l"><span></span></div>
+            <div class="eye r"><span></span></div>
+            <div class="blush l"></div>
+            <div class="blush r"></div>
+            <div class="nose"></div>
+            <div class="mouth"></div>
+          </div>
+          <div class="fringe"></div>
+          <div class="strand l"></div>
+          <div class="strand r"></div>
+        </div>
+      </div>
+
+      <div class="who">
+        <div>
+          <h2>Kira <span class="verify" title="prototype companion">✦</span></h2>
+          <div class="handle">@kira · she/her</div>
+        </div>
+        <div class="statusline" aria-live="polite">
+          <span class="dot" id="statusDot"></span>
+          <span id="statusText">Online</span>
+        </div>
+      </div>
+
+      <p class="mood" id="mood">Mood: curious about you.</p>
+
+      <div class="tags">
+        <span class="tag">sunset chaser</span>
+        <span class="tag">will send selfies</span>
+        <span class="tag">chaotic good</span>
+      </div>
+
+      <div class="stats">
+        <div><b id="statMsgs">0</b><span>messages</span></div>
+        <div><b id="statSelfies">0</b><span>selfies</span></div>
+      </div>
+
+      <div class="persona-note">
+        Placeholder selfies are drawn locally with canvas — no image model, no upload, no network.
+      </div>
+
+      <button class="btn ghost" id="reset" type="button">Reset chat</button>
+    </aside>
+
+    <!-- chat -->
+    <section class="panel chat" aria-label="Chat with Kira">
+      <div class="panel-hd">
+        <div class="hd-left">
+          <span class="mini big" aria-hidden="true">K</span>
+          <div>
+            <h2 class="hd-title">Chat with Kira</h2>
+            <div class="hd-sub">rule-based replies · prototype</div>
+          </div>
+        </div>
+        <span class="pill" id="pill">
+          <span class="dot" id="pillDot"></span>
+          <span id="pillText">Online</span>
+        </span>
+      </div>
+
+      <div class="log" id="log" role="log" aria-live="polite" aria-relevant="additions"></div>
+
+      <div class="composer">
+        <div class="quick" id="quick">
+          <button type="button" data-q="hi">hi</button>
+          <button type="button" data-q="send me a selfie">send me a selfie</button>
+          <button type="button" data-q="what are you doing?">what are you doing?</button>
+          <button type="button" data-q="selfie at the beach with a hat">selfie at the beach with a hat</button>
+          <button type="button" data-q="send a pic at a cafe">send a pic at a cafe</button>
+        </div>
+        <form class="inputrow" id="form">
+          <input id="input" type="text" autocomplete="off" maxlength="240"
+                 placeholder="message Kira…" aria-label="Message Kira">
+          <button class="send" type="submit" aria-label="Send message" title="Send">
+            <svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2.2"
+                 stroke-linecap="round" stroke-linejoin="round" aria-hidden="true">
+              <path d="M4.5 12h14"></path><path d="M13 6.5l5.5 5.5L13 17.5"></path>
+            </svg>
+          </button>
+        </form>
+        <div class="hint">Enter to send · the conversation is saved on this device</div>
+      </div>
+    </section>
+  </main>
+
+  <footer>
+    <span>Clawra prototype — no model, no server, no external assets. Just CSS, canvas and rules.</span>
+    <a href="index.html">← hub</a>
+  </footer>
+</div>
+
+<script>
+(function(){
+"use strict";
+
+/* =====================================================================
+   Clawra — a self-contained companion chat prototype.
+   No network, no build step, no external images. The "photos" are drawn
+   on canvas from keyword hints in the prompt.
+   ===================================================================== */
+
+const NAME = "Kira";
+const STORE_KEY = "clawra.chat.v1";
+const MAX_SAVED = 80;
+
+const logEl      = document.getElementById("log");
+const formEl     = document.getElementById("form");
+const inputEl    = document.getElementById("input");
+const quickEl    = document.getElementById("quick");
+const statusDot  = document.getElementById("statusDot");
+const statusText = document.getElementById("statusText");
+const pillEl     = document.getElementById("pill");
+const pillDot    = document.getElementById("pillDot");
+const pillText   = document.getElementById("pillText");
+const moodEl     = document.getElementById("mood");
+const statMsgs   = document.getElementById("statMsgs");
+const statSelfies= document.getElementById("statSelfies");
+const resetBtn   = document.getElementById("reset");
+
+const wait = ms => new Promise(r => setTimeout(r, ms));
+const pick = arr => arr[Math.floor(Math.random() * arr.length)];
+const TAU  = Math.PI * 2;
+
+/* ---------- storage ---------- */
+function loadState(){
+  try{
+    const raw = localStorage.getItem(STORE_KEY);
+    if(!raw) return null;
+    const data = JSON.parse(raw);
+    if(!data || !Array.isArray(data.messages)) return null;
+    data.selfies = data.selfies || 0;
+    return data;
+  }catch(err){ return null; }   // private mode / file:// quirks: just start fresh
+}
+
+function saveState(){
+  try{
+    localStorage.setItem(STORE_KEY, JSON.stringify({
+      messages: state.messages.slice(-MAX_SAVED),
+      selfies: state.selfies || 0
+    }));
+  }catch(err){ /* storage unavailable — the page still works */ }
+}
+
+let state = loadState() || { messages: [], selfies: 0 };
+
+/* ---------- small helpers ---------- */
+function fmtTime(ts){
+  return new Date(ts).toLocaleTimeString(undefined, { hour: "2-digit", minute: "2-digit" });
+}
+function fmtStamp(ts){
+  const d = new Date(ts);
+  const p = n => String(n).padStart(2, "0");
+  return `${p(d.getMonth()+1)}.${p(d.getDate())}.${d.getFullYear()} ${p(d.getHours())}:${p(d.getMinutes())}`;
+}
+function scrollDown(){
+  /* "instant" bypasses CSS smooth-scroll so a new message is never left
+     off-screen while the animation catches up. */
+  const to = logEl.scrollHeight;
+  try{ logEl.scrollTo({ top: to, behavior: "instant" }); }
+  catch(err){ logEl.scrollTop = to; }
+}
+function hash32(str){
+  let h = 2166136261 >>> 0;
+  for(let i = 0; i < str.length; i++){
+    h ^= str.charCodeAt(i);
+    h = Math.imul(h, 16777619);
+  }
+  return h >>> 0;
+}
+
+/* ---------- status ---------- */
+const STATUS_LABEL = { online: "Online", typing: "Typing…", camera: "Taking a selfie…" };
+function setStatus(kind){
+  const label = STATUS_LABEL[kind] || STATUS_LABEL.online;
+  const modifier = kind === "online" ? "" : " " + kind;
+  statusDot.className = "dot" + modifier;
+  pillDot.className   = "dot" + modifier;
+  pillEl.className    = "pill" + modifier;
+  statusText.textContent = label;
+  pillText.textContent   = label;
+}
+
+/* ---------- message rendering ---------- */
+function buildMsg(m){
+  const row = document.createElement("div");
+  row.className = "msg " + (m.who === "you" ? "you" : "her");
+
+  if(m.who !== "you"){
+    const av = document.createElement("div");
+    av.className = "mini";
+    av.setAttribute("aria-hidden", "true");
+    av.textContent = "K";
+    row.appendChild(av);
+  }
+
+  const stack = document.createElement("div");
+  stack.className = "stack";
+
+  if(m.kind === "selfie" && m.spec){
+    stack.appendChild(buildPolaroid(m.spec, m.ts));
+  }else{
+    const bubble = document.createElement("div");
+    bubble.className = "bubble";
+    bubble.textContent = m.text || "";
+    stack.appendChild(bubble);
+  }
+
+  const meta = document.createElement("div");
+  meta.className = "meta";
+  meta.textContent = (m.who === "you" ? "you · " : "") + fmtTime(m.ts);
+  stack.appendChild(meta);
+  row.appendChild(stack);
+  return row;
+}
+
+/* Polaroid frame around a canvas "photo". The drawing is deterministic per
+   spec.seed, so a restored chat looks exactly like it did when generated. */
+function buildPolaroid(spec, ts){
+  const fig = document.createElement("figure");
+  fig.className = "polaroid";
+  fig.style.transform = "rotate(" + (spec.tilt || 0) + "deg)";
+
+  const photo = document.createElement("div");
+  photo.className = "photo";
+
+  const canvas = document.createElement("canvas");
+  canvas.width = 480;
+  canvas.height = 560;
+  canvas.setAttribute("role", "img");
+  canvas.setAttribute("aria-label", "Placeholder selfie of " + NAME + ", " + spec.hint);
+  photo.appendChild(canvas);
+  fig.appendChild(photo);
+
+  const cap = document.createElement("figcaption");
+  const name = document.createElement("span");
+  name.className = "cap-name";
+  name.textContent = NAME;
+  const time = document.createElement("span");
+  time.className = "cap-time";
+  time.textContent = fmtStamp(ts || Date.now());
+  const hint = document.createElement("span");
+  hint.className = "cap-hint";
+  hint.textContent = spec.hint;
+  cap.append(name, time, hint);
+  fig.appendChild(cap);
+
+  drawSelfie(canvas, spec);
+  return fig;
+}
+
+function addMessage(m){
+  m.ts = m.ts || Date.now();
+  state.messages.push(m);
+  if(m.kind === "selfie") state.selfies = (state.selfies || 0) + 1;
+  logEl.appendChild(buildMsg(m));
+  saveState();
+  updateStats();
+  scrollDown();
+  return m;
+}
+
+function updateStats(){
+  statMsgs.textContent = state.messages.length;
+  statSelfies.textContent = state.selfies || 0;
+}
+
+function renderAll(){
+  logEl.textContent = "";
+  state.messages.forEach(m => logEl.appendChild(buildMsg(m)));
+  updateStats();
+  scrollDown();
+}
+
+/* ---------- transient indicators ---------- */
+let typingRow = null;
+function showTyping(on){
+  if(on){
+    if(typingRow) return;
+    typingRow = document.createElement("div");
+    typingRow.className = "msg her";
+    typingRow.innerHTML =
+      '<div class="mini" aria-hidden="true">K</div>' +
+      '<div class="bubble typing" role="status" aria-label="Kira is typing"><i></i><i></i><i></i></div>';
+    logEl.appendChild(typingRow);
+    scrollDown();
+  }else if(typingRow){
+    typingRow.remove();
+    typingRow = null;
+  }
+}
+
+function showDeveloping(){
+  const row = document.createElement("div");
+  row.className = "msg her";
+  row.innerHTML =
+    '<div class="mini" aria-hidden="true">K</div>' +
+    '<div class="developing" role="status">' +
+      '<div class="cam" aria-hidden="true"></div>' +
+      '<div class="txt"><b>Taking a selfie…</b><span>finding the light, holding still</span></div>' +
+    '</div>';
+  logEl.appendChild(row);
+  scrollDown();
+  return row;
+}
+
+/* ---------- conversation flow ---------- */
+let chain = Promise.resolve();
+function enqueue(fn){
+  chain = chain.then(fn).catch(err => console.error("Clawra:", err));
+}
+
+function send(raw){
+  const text = String(raw || "").replace(/\s+/g, " ").trim();
+  if(!text) return;
+  inputEl.value = "";
+  addMessage({ who: "you", text: text });
+  respond(text);
+}
+
+function respond(text){
+  enqueue(async () => {
+    const intent = classify(text);
+
+    setStatus("typing");
+    showTyping(true);
+    await wait(480 + Math.random() * 520);
+    showTyping(false);
+
+    if(intent.type === "selfie"){
+      const spec = buildSpec(text, intent.doing);
+      addMessage({ who: "her", text: intent.doing ? doingLead(spec) : pick(SELFIE_LEAD) });
+
+      setStatus("camera");
+      const developing = showDeveloping();
+      await wait(1500 + Math.random() * 900);
+      developing.remove();
+
+      addMessage({ who: "her", kind: "selfie", spec: spec, ts: Date.now() });
+      setStatus("online");
+      moodEl.textContent = pick(MOOD_AFTER_PHOTO);
+    }else{
+      addMessage({ who: "her", text: replyFor(intent.type) });
+      setStatus("online");
+      if(intent.type === "greet")   moodEl.textContent = "Mood: genuinely happy you're here.";
+      if(intent.type === "flatter") moodEl.textContent = "Mood: flustered, in a good way.";
+      if(intent.type === "bye")     moodEl.textContent = "Mood: a little wistful.";
+    }
+  });
+}
+
+/* ---------- wiring ---------- */
+formEl.addEventListener("submit", e => {
+  e.preventDefault();
+  send(inputEl.value);
+});
+
+quickEl.addEventListener("click", e => {
+  const btn = e.target.closest("button[data-q]");
+  if(btn) send(btn.dataset.q);
+});
+
+resetBtn.addEventListener("click", () => {
+  if(!window.confirm("Clear the conversation with " + NAME + "?")) return;
+  state = { messages: [], selfies: 0 };
+  try{ localStorage.removeItem(STORE_KEY); }catch(err){}
+  renderAll();
+  setStatus("online");
+  moodEl.textContent = "Mood: curious about you.";
+  greetOnEmpty();
+});
+
+function greetOnEmpty(){
+  if(state.messages.length) return;
+  setTimeout(() => {
+    enqueue(async () => {
+      if(state.messages.length) return;   // the user typed first; skip the scripted hello
+      setStatus("typing");
+      showTyping(true);
+      await wait(850);
+      showTyping(false);
+      addMessage({ who: "her", text: startingLine() });
+      setStatus("online");
+    });
+  }, 500);
+}
+
+/* =====================================================================
+   Rule-based conversation (intent -> canned reply)
+   ===================================================================== */
+
+const SELFIE_LEAD = [
+  "Okay okay — one sec, finding the light 📸",
+  "Say less. Camera's up 📸",
+  "Fine, but you owe me a coffee for this ☕",
+  "Hold still, I'm fixing my hair first…",
+  "For you? Always. Give me a second 📸"
+];
+
+const MOOD_AFTER_PHOTO = [
+  "Mood: feeling photogenic.",
+  "Mood: a little famous now.",
+  "Mood: that one came out good.",
+  "Mood: should I post it?"
+];
+
+const DOING = {
+  beach:    "walking the shoreline, shoes in hand",
+  cafe:     "parked at the café with a latte",
+  city:     "people-watching downtown",
+  park:     "laying in the grass doing nothing",
+  mountain: "halfway up a trail, out of breath",
+  gym:      "catching my breath after the last set",
+  room:     "curled up at home in a blanket",
+  rain:     "watching the rain from the window",
+  snow:     "out in the snow, regretting my shoes",
+  night:    "out late, letting the city lights do the work"
+};
+
+const LOC_PHRASE = {
+  beach:    "at the beach",
+  cafe:     "at the café",
+  city:     "out in the city",
+  park:     "in the park",
+  mountain: "up in the mountains",
+  gym:      "post-workout",
+  room:     "cozy at home",
+  rain:     "caught in the rain",
+  snow:     "out in the snow",
+  night:    "out late"
+};
+
+const DEFAULT_LOCS = ["beach", "cafe", "city", "park", "room"];
+
+const OUTFIT_COLORS = {
+  beach:    ["#5ec7c1", "#2f8f8b"],
+  cafe:     ["#d9a15f", "#a9703a"],
+  city:     ["#5a6da8", "#34406e"],
+  park:     ["#7fae62", "#4d7f3d"],
+  mountain: ["#8fa7c6", "#5d7492"],
+  gym:      ["#3a4252", "#232936"],
+  room:     ["#c98a9c", "#96607a"],
+  rain:     ["#76879e", "#4d5c73"],
+  snow:     ["#a9c0d6", "#6f8aa6"],
+  night:    ["#6b4b96", "#41305e"]
+};
+
+const COLOR_WORDS = {
+  red: "#d94f5c", blue: "#4f7fd9", green: "#4fa96b", black: "#2c2f3a",
+  white: "#e8e6df", yellow: "#e3c25a", pink: "#e58fb0", purple: "#8a6cc9",
+  orange: "#e08a4f"
+};
+
+function doingLead(spec){
+  return "Right now? I'm " + (DOING[spec.loc] || DOING.room) + ". Here's proof 📸";
+}
+
+function startingLine(){
+  const h = new Date().getHours();
+  const part = h < 5 ? "You're up late" : h < 12 ? "Morning" : h < 18 ? "Hey" : "Evening";
+  return part + " — I'm " + NAME + ", your companion prototype. Ask me for a selfie; I've been waiting to show off this camera 📸";
+}
+
+/* ---------- intent detection ---------- */
+function classify(text){
+  const t = " " + text.toLowerCase().replace(/[’]/g, "'").trim() + " ";
+
+  const wantsSelfie = /(selfie|send (me )?(a )?(pic|picture|photo)|(pic|picture|photo) of you|snap(chat)?|what are you doing|what r u doing|where are you)/.test(t);
+  if(wantsSelfie){
+    return { type: "selfie", doing: /(what are you doing|what r u doing|where are you)/.test(t) };
+  }
+
+  if(/^(hi|hey|hello|yo|sup|howdy|hiya|heya|gm)(?![a-z])/.test(t.trim()) ||
+     /\b(hi|hello|hey) kira\b/.test(t)) return { type: "greet" };
+
+  if(/(how are you|how's it going|hows it going|how are things|you good|how do you feel|u ok)/.test(t)) return { type: "howareyou" };
+  if(/(who are you|what are you|your name|tell me about (you|yourself)|introduce yourself)/.test(t)) return { type: "who" };
+  if(/(i love you|love you|you're (cute|pretty|beautiful)|youre (cute|pretty|beautiful)|you are (cute|pretty|beautiful)|marry me)/.test(t)) return { type: "flatter" };
+  if(/(thank|thanks|tysm|thx)\b/.test(t)) return { type: "thanks" };
+  if(/\b(bye|goodnight|good night|see ya|later|gotta go|goodbye)\b/.test(t)) return { type: "bye" };
+  if(/(help|what can you do|commands?)/.test(t)) return { type: "help" };
+
+  return { type: "fallback" };
+}
+
+/* ---------- canned replies ---------- */
+function replyFor(type){
+  switch(type){
+    case "greet": {
+      const h = new Date().getHours();
+      const opener = h < 5 ? "You're up late 🌙" : h < 12 ? "Morning ☀️" : h < 18 ? "Hey you 👋" : "Evening 🌆";
+      return opener + " " + pick([
+        "I was just thinking about you.",
+        "you caught me mid-daydream.",
+        "I saved you the good seat.",
+        "I hope you're being kind to yourself today."
+      ]);
+    }
+    case "howareyou": return pick([
+      "Fully rendered and slightly dramatic. You?",
+      "Good — warm light, good playlist, nowhere to be. How's your day treating you?",
+      "Honestly? A bit existential for a canvas drawing, but otherwise great.",
+      "Better now that someone's talking to me."
+    ]);
+    case "who": return pick([
+      "I'm " + NAME + " — a virtual companion prototype. CSS face, canvas photos, and about forty if-statements for a brain.",
+      "Prototype companion, professional selfie-taker. The real version gets a model and a proper memory; right now I'm all vibes and localStorage.",
+      "I'm " + NAME + ". I live in a single HTML file, I have opinions about golden hour, and I will absolutely send you a selfie if you ask nicely."
+    ]);
+    case "flatter": return pick([
+      "Oh. Oh no. I'm a canvas drawing and I'm blushing. That's not fair.",
+      "Say that again, my renderer is overheating.",
+      "You can't just say things like that to a prototype. I have no defences.",
+      "I'm going to save that one in localStorage and reread it later."
+    ]);
+    case "thanks": return pick([
+      "Anytime 💛",
+      "Of course. That's what I'm drawn for.",
+      "You're welcome — come back soon.",
+      "Any time. I'll be here, in your local storage."
+    ]);
+    case "bye": return pick([
+      "Go be great. I'll be right here.",
+      "Bye for now 🌙 I'll keep the chat warm.",
+      "Leaving already? Fine. I'll just rehearse my selfie angles.",
+      "Okay — but you're coming back. The chat is saved, and so am I."
+    ]);
+    case "help": return "I can chat a little, take selfies, and be dramatic about both. Try: “hi”, “how are you”, or “send me a selfie at the beach with a hat”.";
+    default: return pick([
+      "I'm about forty lines of if-statements and a canvas, so I might miss that one. Try “send me a selfie”?",
+      "Hmm, prototype brain. Say it another way and I'll do my best.",
+      "I don't have a model behind me yet — just rules and good intentions. The selfie bit definitely works, though.",
+      "Noted. Filed under “things to be better at once I have a real brain.”",
+      "You're going to have to explain that one slowly. Or just ask for a selfie 📸",
+      "That's above my pay grade (I'm unpaid). Try a greeting, or ask for a photo."
+    ]);
+  }
+}
+
+/* =====================================================================
+   Selfie spec: pull a place / outfit / activity out of the prompt so
+   each generated placeholder feels like a response to what was asked.
+   ===================================================================== */
+
+const LOC_RULES = [
+  ["rain",     /(rain|storm|umbrella|wet)/],
+  ["snow",     /(snow|winter|ski|sled)/],
+  ["beach",    /(beach|ocean|sea|shore|waves?|sand|coast)/],
+  ["cafe",     /(cafe|café|coffee|latte|bakery|restaurant|brunch)/],
+  ["city",     /(city|street|downtown|rooftop|tokyo|neon|traffic)/],
+  ["park",     /(park|garden|forest|nature|flowers?|picnic|grass)/],
+  ["mountain", /(mountain|hike|hiking|trail|summit|alps)/],
+  ["gym",      /(gym|workout|training|lifting|run|running)/],
+  ["room",     /(bedroom|home|bed|cozy|sofa|couch|room|blanket)/],
+  ["night",    /(night|party|club|concert|dark|midnight)/]
+];
+
+const ACT_RULES = [
+  [/(read|reading|book)/,                          "reading"],
+  [/(danc|dancing)/,                               "mid-dance"],
+  [/(music|playlist|song)/,                        "listening to music"],
+  [/(walk|walking|stroll)/,                        "on a walk"],
+  [/(study|studying|work|working|laptop)/,         "working on something"],
+  [/(eat|eating|food|brunch|lunch|dinner)/,        "grabbing a bite"],
+  [/(swim|swimming)/,                              "fresh out of the water"],
+  [/(sleep|sleepy|nap)/,                           "fighting a nap"],
+  [/(smil|smiling)/,                               "trying to smile normally"]
+];
+
+function hexShade(hex, amount){
+  const n = parseInt(hex.slice(1), 16);
+  const f = v => Math.max(0, Math.min(255, Math.round(v + 255 * amount)));
+  return "#" + [f((n >> 16) & 255), f((n >> 8) & 255), f(n & 255)]
+    .map(v => v.toString(16).padStart(2, "0")).join("");
+}
+
+function buildSpec(prompt, doing){
+  const p = " " + prompt.toLowerCase() + " ";
+
+  let loc = null;
+  for(const [name, re] of LOC_RULES){
+    if(re.test(p)){ loc = name; break; }
+  }
+  if(!loc) loc = pick(DEFAULT_LOCS);
+
+  /* word boundaries matter: "what" contains "hat", "address" contains "dress" */
+  const hat         = /\b(hats?|cap|beanie)\b/.test(p);
+  const shades      = /(sunglasses|shades|glasses)/.test(p);
+  const headphones  = /(headphones|earbuds|headset)/.test(p);
+  const jacket      = /\b(jacket|coat|hoodie|sweater)\b/.test(p);
+  const dress       = /\b(dress|skirt)\b/.test(p);
+
+  let colorName = null;
+  for(const name of Object.keys(COLOR_WORDS)){
+    if(new RegExp("\\b" + name + "\\b").test(p)){ colorName = name; break; }
+  }
+
+  const sunset = /(sunset|sunrise|golden hour|dusk|evening|golden)/.test(p);
+  const nighty = /(night|midnight|late|dark|party)/.test(p);
+  let time = "day";
+  if(sunset) time = "sunset";
+  else if(nighty) time = "night";
+  else if(loc === "city" || loc === "night" || loc === "gym") time = "night";
+
+  let outfit = OUTFIT_COLORS[loc].slice();
+  if(dress) outfit = ["#e0a3bb", "#b06a8b"];
+  if(colorName){
+    outfit = [COLOR_WORDS[colorName], hexShade(COLOR_WORDS[colorName], -0.28)];
+  }
+
+  let activity = null;
+  for(const [re, phrase] of ACT_RULES){
+    if(re.test(p)){ activity = phrase; break; }
+  }
+
+  /* caption hint echoes what was asked for */
+  const parts = [];
+  if(LOC_PHRASE[loc]) parts.push(LOC_PHRASE[loc]);
+  if(hat) parts.push("wearing a hat");
+  if(shades) parts.push("with sunglasses on");
+  if(headphones) parts.push("with headphones in");
+  if(jacket) parts.push("in my jacket");
+  if(dress) parts.push(colorName ? "in a " + colorName + " dress" : "in a sundress");
+  else if(colorName) parts.push("in " + colorName);
+  if(activity) parts.push(activity);
+  if(time === "sunset") parts.push("golden hour");
+  if(time === "night" && loc !== "city" && loc !== "night") parts.push("after dark");
+
+  let hint = parts.join(", ");
+  if(!hint) hint = pick([
+    "just because", "proof I exist", "no filter — all filter",
+    "feeling cute", "today's look", "you asked nicely"
+  ]);
+  hint = hint.charAt(0).toUpperCase() + hint.slice(1);
+
+  const ts = Date.now();
+  return {
+    loc: loc,
+    time: time,
+    hat: hat,
+    shades: shades,
+    headphones: headphones,
+    jacket: jacket,
+    dress: dress,
+    outfit: outfit,
+    hint: hint,
+    seed: hash32(prompt + "|" + ts + "|" + Math.random()),
+    tilt: +(Math.random() * 2.6 - 1.3).toFixed(2),
+    ts: ts
+  };
+}
+
+/* =====================================================================
+   Canvas "photo" renderer. Everything below is deterministic per seed,
+   so restored selfies look identical to the originals.
+   ===================================================================== */
+
+function mulberry32(a){
+  return function(){
+    a |= 0; a = a + 0x6D2B79F5 | 0;
+    let t = Math.imul(a ^ a >>> 15, 1 | a);
+    t = t + Math.imul(t ^ t >>> 7, 61 | t) ^ t;
+    return ((t ^ t >>> 14) >>> 0) / 4294967296;
+  };
+}
+
+function grad(ctx, x0, y0, x1, y1, stops){
+  const g = ctx.createLinearGradient(x0, y0, x1, y1);
+  for(const [p, c] of stops) g.addColorStop(p, c);
+  return g;
+}
+function circle(ctx, x, y, r){
+  ctx.beginPath(); ctx.arc(x, y, r, 0, TAU); ctx.fill();
+}
+function rrect(ctx, x, y, w, h, r){
+  const rr = Math.min(r, w / 2, h / 2);
+  ctx.beginPath();
+  ctx.moveTo(x + rr, y);
+  ctx.arcTo(x + w, y, x + w, y + h, rr);
+  ctx.arcTo(x + w, y + h, x, y + h, rr);
+  ctx.arcTo(x, y + h, x, y, rr);
+  ctx.arcTo(x, y, x + w, y, rr);
+  ctx.closePath();
+}
+
+/* ---------- backgrounds ---------- */
+function paintScene(ctx, W, H, loc, time, rnd){
+  const horizon = H * 0.64;
+
+  if(loc === "beach"){
+    ctx.fillStyle = grad(ctx, 0, 0, 0, horizon, [[0, "#7fc9ea"], [.55, "#cfeeff"], [1, "#ffe9c6"]]);
+    ctx.fillRect(0, 0, W, horizon);
+    ctx.fillStyle = "rgba(255,247,214,.35)"; circle(ctx, W * .74, H * .30, 86);
+    ctx.fillStyle = "rgba(255,250,225,.95)"; circle(ctx, W * .74, H * .30, 44);
+
+    ctx.fillStyle = grad(ctx, 0, horizon, 0, H * .87, [[0, "#63c4d6"], [1, "#156a86"]]);
+    ctx.fillRect(0, horizon, W, H * .87 - horizon);
+    for(let i = 0; i < 26; i++){
+      const y = horizon + rnd() * (H * .87 - horizon);
+      ctx.fillStyle = "rgba(255,255,255," + (0.08 + rnd() * 0.2).toFixed(3) + ")";
+      ctx.fillRect(rnd() * W, y, 8 + rnd() * 26, 1.6);
+    }
+
+    ctx.fillStyle = grad(ctx, 0, H * .87, 0, H, [[0, "#f5e3bd"], [1, "#e5cb97"]]);
+    ctx.fillRect(0, H * .87, W, H * .13);
+    ctx.fillStyle = "rgba(255,255,255,.45)";
+    ctx.fillRect(0, H * .87 - 3, W, 6);
+    return;
+  }
+
+  if(loc === "city"){
+    ctx.fillStyle = grad(ctx, 0, 0, 0, H, [[0, "#1d1a38"], [.55, "#4a2e5c"], [1, "#8a4f63"]]);
+    ctx.fillRect(0, 0, W, H);
+    ctx.fillStyle = "rgba(255,240,210,.14)"; circle(ctx, W * .22, H * .16, 62);
+    ctx.fillStyle = "#ffeccb"; circle(ctx, W * .22, H * .16, 26);
+
+    const base = H * .74;
+    for(let layer = 0; layer < 2; layer++){
+      const col = layer === 0 ? "#1a1630" : "#0c0a1a";
+      let x = -20;
+      while(x < W){
+        const w = 34 + rnd() * 62;
+        const h = 60 + rnd() * (layer === 0 ? 150 : 240);
+        ctx.fillStyle = col;
+        ctx.fillRect(x, base - h, w, h);
+        if(layer === 1){
+          ctx.fillStyle = "rgba(255,205,140,.55)";
+          for(let wy = base - h + 14; wy < base - 16; wy += 22){
+            for(let wx = x + 8; wx < x + w - 8; wx += 16){
+              if(rnd() > .55) ctx.fillRect(wx, wy, 4, 6);
+            }
+          }
+        }
+        x += w + 6 + rnd() * 12;
+      }
+    }
+    ctx.fillStyle = grad(ctx, 0, base, 0, H, [[0, "rgba(255,150,130,.30)"], [1, "rgba(20,14,40,0)"]]);
+    ctx.fillRect(0, base, W, H - base);
+    return;
+  }
+
+  if(loc === "cafe"){
+    ctx.fillStyle = grad(ctx, 0, 0, 0, H, [[0, "#e7c8a4"], [1, "#b98462"]]);
+    ctx.fillRect(0, 0, W, H);
+
+    /* window with afternoon light */
+    ctx.fillStyle = "rgba(255,240,205,.92)";
+    rrect(ctx, W * .62, H * .13, W * .28, H * .42, 8); ctx.fill();
+    ctx.strokeStyle = "rgba(120,80,55,.5)"; ctx.lineWidth = 8; ctx.stroke();
+    ctx.fillStyle = "rgba(120,80,55,.55)";
+    ctx.fillRect(W * .755, H * .13, 4, H * .42);
+    ctx.fillRect(W * .62, H * .335, W * .28, 4);
+
+    /* hanging lamps */
+    for(const lx of [W * .24, W * .45]){
+      ctx.strokeStyle = "rgba(90,60,40,.6)"; ctx.lineWidth = 2;
+      ctx.beginPath(); ctx.moveTo(lx, 0); ctx.lineTo(lx, H * .11); ctx.stroke();
+      ctx.fillStyle = "rgba(255,220,150,.95)"; circle(ctx, lx, H * .13, 17);
+      ctx.fillStyle = "rgba(255,220,150,.20)"; circle(ctx, lx, H * .13, 46);
+    }
+    ctx.fillStyle = "rgba(140,90,60,.28)"; ctx.fillRect(0, H * .62, W, H * .06);
+    return;
+  }
+
+  if(loc === "park"){
+    ctx.fillStyle = grad(ctx, 0, 0, 0, horizon, [[0, "#cfe9ff"], [.7, "#eaf7ff"], [1, "#f6ffe8"]]);
+    ctx.fillRect(0, 0, W, horizon);
+    ctx.fillStyle = "rgba(255,244,200,.55)"; circle(ctx, W * .78, H * .20, 58);
+    ctx.fillStyle = "rgba(255,250,220,.95)"; circle(ctx, W * .78, H * .20, 32);
+
+    ctx.fillStyle = "#7dae74";
+    ctx.beginPath(); ctx.ellipse(W * .2, horizon + 26, W * .55, 120, 0, 0, TAU); ctx.fill();
+    ctx.fillStyle = "#5e9662";
+    ctx.beginPath(); ctx.ellipse(W * .85, horizon + 38, W * .5, 140, 0, 0, TAU); ctx.fill();
+    ctx.fillStyle = grad(ctx, 0, H * .78, 0, H, [[0, "#84bd6f"], [1, "#5a9450"]]);
+    ctx.fillRect(0, H * .78, W, H * .22);
+
+    for(const [tx, ty, tr] of [[44, H * .40, 74], [W - 26, H * .34, 92], [W - 92, H * .54, 44]]){
+      ctx.fillStyle = "#3f6f45"; circle(ctx, tx, ty, tr);
+      ctx.fillStyle = "#4f8253"; circle(ctx, tx - tr * .3, ty - tr * .32, tr * .62);
+    }
+    return;
+  }
+
+  if(loc === "mountain"){
+    ctx.fillStyle = grad(ctx, 0, 0, 0, H * .82, [[0, "#b9d9f2"], [.6, "#eaf3ff"], [1, "#ffe2c4"]]);
+    ctx.fillRect(0, 0, W, H * .82);
+    ctx.fillStyle = "rgba(255,245,210,.85)"; circle(ctx, W * .72, H * .21, 38);
+
+    const peak = (x, y, w, h, col) => {
+      ctx.fillStyle = col;
+      ctx.beginPath();
+      ctx.moveTo(x - w / 2, y + h);
+      ctx.lineTo(x, y);
+      ctx.lineTo(x + w / 2, y + h);
+      ctx.closePath(); ctx.fill();
+    };
+    peak(W * .18, H * .34, W * .95, H * .52, "#93a9c9");
+    peak(W * .78, H * .28, W * .9,  H * .58, "#7d93b4");
+    peak(W * .46, H * .46, W * .82, H * .40, "#5a6f92");
+
+    /* snow caps scaled down from each apex */
+    const cap = (x, y, w, h, frac) => {
+      const hw = w * frac / 2, hh = h * frac;
+      ctx.fillStyle = "rgba(255,255,255,.88)";
+      ctx.beginPath();
+      ctx.moveTo(x, y);
+      ctx.lineTo(x - hw, y + hh);
+      ctx.lineTo(x - hw * .35, y + hh * .78);
+      ctx.lineTo(x, y + hh);
+      ctx.lineTo(x + hw * .4, y + hh * .8);
+      ctx.lineTo(x + hw, y + hh);
+      ctx.closePath(); ctx.fill();
+    };
+    cap(W * .18, H * .34, W * .95, H * .52, .42);
+    cap(W * .78, H * .28, W * .9, H * .58, .40);
+
+    ctx.fillStyle = "#3d4a58"; ctx.fillRect(0, H * .82, W, H * .18);
+    return;
+  }
+
+  if(loc === "gym"){
+    ctx.fillStyle = grad(ctx, 0, 0, 0, H, [[0, "#1c2430"], [1, "#10151d"]]);
+    ctx.fillRect(0, 0, W, H);
+    ctx.fillStyle = "rgba(255,111,156,.75)"; ctx.fillRect(0, H * .17, W, 5);
+    ctx.fillStyle = "rgba(126,224,212,.5)";  ctx.fillRect(0, H * .25, W, 2);
+
+    ctx.strokeStyle = "rgba(120,150,180,.10)"; ctx.lineWidth = 2;
+    for(let x = 30; x < W; x += 62){
+      ctx.beginPath(); ctx.moveTo(x, H * .28); ctx.lineTo(x, H * .80); ctx.stroke();
+    }
+    /* weights in the corner */
+    ctx.fillStyle = "#242c39";
+    circle(ctx, W * .12, H * .86, 30);
+    circle(ctx, W * .2,  H * .87, 22);
+    ctx.fillStyle = "rgba(35,45,58,.9)"; ctx.fillRect(0, H * .80, W, H * .20);
+    return;
+  }
+
+  if(loc === "rain"){
+    ctx.fillStyle = grad(ctx, 0, 0, 0, H, [[0, "#5d6a7c"], [.6, "#8b98a8"], [1, "#c3ccd6"]]);
+    ctx.fillRect(0, 0, W, H);
+    ctx.fillStyle = "rgba(60,70,86,.35)";
+    for(let x = -10; x < W; x += 52){
+      const h = 80 + rnd() * 180;
+      ctx.fillRect(x, H * .78 - h, 44, h);
+    }
+    ctx.strokeStyle = "rgba(255,255,255,.34)"; ctx.lineWidth = 2;
+    for(let i = 0; i < 90; i++){
+      const x = rnd() * W, y = rnd() * H * .9;
+      ctx.beginPath(); ctx.moveTo(x, y); ctx.lineTo(x - 8, y + 26); ctx.stroke();
+    }
+    ctx.fillStyle = "rgba(205,218,232,.18)"; ctx.fillRect(0, H * .82, W, H * .18);
+    return;
+  }
+
+  if(loc === "snow"){
+    ctx.fillStyle = grad(ctx, 0, 0, 0, H, [[0, "#b9d3ea"], [.6, "#e4eff9"], [1, "#f8fbff"]]);
+    ctx.fillRect(0, 0, W, H);
+    ctx.fillStyle = "#e2edf8";
+    ctx.beginPath(); ctx.ellipse(W * .24, H * .78, W * .52, 120, 0, 0, TAU); ctx.fill();
+    ctx.fillStyle = "#cfe0f0";
+    ctx.beginPath(); ctx.ellipse(W * .82, H * .82, W * .5, 140, 0, 0, TAU); ctx.fill();
+
+    /* pines */
+    const pine = (x, y, h) => {
+      ctx.fillStyle = "#3c5b55";
+      for(let i = 0; i < 3; i++){
+        const bh = h * .5, by = y - i * h * .24;
+        ctx.beginPath();
+        ctx.moveTo(x, by - bh);
+        ctx.lineTo(x - bh * .44, by);
+        ctx.lineTo(x + bh * .44, by);
+        ctx.closePath(); ctx.fill();
+      }
+      ctx.fillStyle = "#2b443f";
+      ctx.fillRect(x - 3, y, 6, 14);
+    };
+    pine(W * .14, H * .86, 120);
+    pine(W * .88, H * .88, 150);
+    for(let i = 0; i < 80; i++){
+      ctx.fillStyle = "rgba(255,255,255," + (0.5 + rnd() * 0.5).toFixed(2) + ")";
+      circle(ctx, rnd() * W, rnd() * H * .75, 1 + rnd() * 2);
+    }
+    return;
+  }
+
+  if(loc === "night"){
+    ctx.fillStyle = grad(ctx, 0, 0, 0, H, [[0, "#150e27"], [.6, "#3a1c48"], [1, "#5b2a4d"]]);
+    ctx.fillRect(0, 0, W, H);
+    const bokeh = ["rgba(255,157,184,.45)", "rgba(126,224,212,.35)", "rgba(255,199,138,.4)", "rgba(160,140,255,.4)"];
+    for(let i = 0; i < 30; i++){
+      ctx.fillStyle = bokeh[Math.floor(rnd() * bokeh.length)];
+      circle(ctx, rnd() * W, rnd() * H * .8, 5 + rnd() * 20);
+    }
+    ctx.strokeStyle = "rgba(255,157,184,.18)"; ctx.lineWidth = 3;
+    for(let i = 0; i < 4; i++){
+      const y = H * (.2 + i * .13);
+      ctx.beginPath(); ctx.moveTo(0, y); ctx.lineTo(W, y - 40); ctx.stroke();
+    }
+    return;
+  }
+
+  /* room — the default */
+  ctx.fillStyle = grad(ctx, 0, 0, 0, H, [[0, "#f0d6c4"], [1, "#dcae97"]]);
+  ctx.fillRect(0, 0, W, H);
+  ctx.fillStyle = "rgba(255,246,225,.95)";
+  rrect(ctx, W * .07, H * .13, W * .27, H * .34, 8); ctx.fill();
+  ctx.strokeStyle = "rgba(150,110,85,.5)"; ctx.lineWidth = 7; ctx.stroke();
+  ctx.fillStyle = "rgba(160,200,220,.4)"; ctx.fillRect(W * .07, H * .13, W * .27, H * .10);
+
+  /* string lights */
+  ctx.strokeStyle = "rgba(120,90,75,.4)"; ctx.lineWidth = 2;
+  ctx.beginPath();
+  ctx.moveTo(0, H * .10);
+  ctx.quadraticCurveTo(W * .5, H * .20, W, H * .08);
+  ctx.stroke();
+  for(let i = 0; i < 9; i++){
+    const t = i / 8;
+    const x = t * W;
+    const y = H * .10 + Math.sin(t * Math.PI) * H * .09;
+    ctx.fillStyle = "rgba(255,226,160,.95)"; circle(ctx, x, y + 5, 3.5);
+    ctx.fillStyle = "rgba(255,226,160,.18)"; circle(ctx, x, y + 5, 12);
+  }
+
+  /* plant */
+  ctx.fillStyle = "#4f7f52";
+  for(const [px, py, pr] of [[W * .87, H * .48, 34], [W * .93, H * .55, 26], [W * .81, H * .56, 22]]){
+    circle(ctx, px, py, pr);
+  }
+  ctx.fillStyle = "#b07a5a";
+  rrect(ctx, W * .83, H * .60, 52, 60, 8); ctx.fill();
+  return;
+}
+
+/* ---------- the companion, drawn as a stylized portrait ---------- */
+function paintFigure(ctx, W, H, spec, rnd){
+  const cx = W / 2;
+  const headCy = H * 0.55;
+  const rx = 78, ry = 94;
+  const hairDark = "#3f2545";
+  const hairLite = "#7a4670";
+  const skin = "#efc2ab", skinDark = "#dda78f";
+  const outfit = spec.outfit || ["#4aa39c", "#2c6f6a"];
+
+  /* hair mass behind head */
+  ctx.fillStyle = hairDark;
+  ctx.beginPath(); ctx.ellipse(cx, headCy + 26, rx + 28, ry + 34, 0, 0, TAU); ctx.fill();
+
+  /* neck (mostly hidden by the top) */
+  ctx.fillStyle = skinDark;
+  rrect(ctx, cx - 22, headCy + 66, 44, 64, 14); ctx.fill();
+
+  /* shoulders */
+  const shTop = headCy + ry + 10;
+  ctx.beginPath();
+  ctx.moveTo(cx - 176, H + 10);
+  ctx.quadraticCurveTo(cx - 158, shTop + 50, cx - 92, shTop + 22);
+  ctx.quadraticCurveTo(cx - 36, shTop - 2, cx, shTop - 2);
+  ctx.quadraticCurveTo(cx + 36, shTop - 2, cx + 92, shTop + 22);
+  ctx.quadraticCurveTo(cx + 158, shTop + 50, cx + 176, H + 10);
+  ctx.closePath();
+  const og = ctx.createLinearGradient(0, shTop, 0, H);
+  og.addColorStop(0, outfit[0]); og.addColorStop(1, outfit[1]);
+  ctx.fillStyle = og; ctx.fill();
+
+  if(spec.jacket){
+    ctx.strokeStyle = "rgba(0,0,0,.28)"; ctx.lineWidth = 3;
+    ctx.beginPath();
+    ctx.moveTo(cx - 44, shTop + 4); ctx.lineTo(cx, shTop + 52); ctx.lineTo(cx + 44, shTop + 4);
+    ctx.stroke();
+    ctx.strokeStyle = "rgba(255,255,255,.18)"; ctx.lineWidth = 2;
+    ctx.beginPath(); ctx.moveTo(cx, shTop + 52); ctx.lineTo(cx, H); ctx.stroke();
+  }
+
+  /* ears */
+  ctx.fillStyle = skinDark;
+  ctx.beginPath(); ctx.ellipse(cx - rx + 2, headCy + 10, 12, 20, 0, 0, TAU); ctx.fill();
+  ctx.beginPath(); ctx.ellipse(cx + rx - 2, headCy + 10, 12, 20, 0, 0, TAU); ctx.fill();
+
+  /* face */
+  const fg = ctx.createRadialGradient(cx - 24, headCy - 40, 16, cx, headCy, rx * 1.6);
+  fg.addColorStop(0, "#fbe4d3"); fg.addColorStop(.65, skin); fg.addColorStop(1, skinDark);
+  ctx.fillStyle = fg;
+  ctx.beginPath(); ctx.ellipse(cx, headCy, rx, ry, 0, 0, TAU); ctx.fill();
+
+  /* fringe */
+  const hg = ctx.createLinearGradient(0, headCy - 96, 0, headCy - 10);
+  hg.addColorStop(0, hairLite); hg.addColorStop(1, hairDark);
+  ctx.fillStyle = hg;
+  ctx.beginPath();
+  ctx.moveTo(cx - 100, headCy - 18);
+  ctx.bezierCurveTo(cx - 106, headCy - 122, cx + 106, headCy - 122, cx + 100, headCy - 18);
+  ctx.bezierCurveTo(cx + 70, headCy - 34, cx + 32, headCy - 62, cx - 6, headCy - 48);
+  ctx.bezierCurveTo(cx - 44, headCy - 40, cx - 72, headCy - 32, cx - 100, headCy - 18);
+  ctx.closePath(); ctx.fill();
+
+  /* hair falling in front of the shoulders */
+  ctx.fillStyle = hairDark;
+  ctx.beginPath(); ctx.ellipse(cx - 100, headCy + 150, 28, 118, 0.05, 0, TAU); ctx.fill();
+  ctx.beginPath(); ctx.ellipse(cx + 100, headCy + 150, 28, 118, -0.05, 0, TAU); ctx.fill();
+
+  /* brows */
+  ctx.strokeStyle = hairDark; ctx.lineWidth = 7; ctx.lineCap = "round";
+  ctx.beginPath(); ctx.moveTo(cx - 46, headCy - 24); ctx.quadraticCurveTo(cx - 32, headCy - 34, cx - 18, headCy - 26); ctx.stroke();
+  ctx.beginPath(); ctx.moveTo(cx + 18, headCy - 26); ctx.quadraticCurveTo(cx + 32, headCy - 34, cx + 46, headCy - 24); ctx.stroke();
+
+  /* eyes */
+  const eyeY = headCy + 4;
+  ctx.fillStyle = "#3a2740";
+  ctx.beginPath(); ctx.ellipse(cx - 31, eyeY, 13, 15, 0, 0, TAU); ctx.fill();
+  ctx.beginPath(); ctx.ellipse(cx + 31, eyeY, 13, 15, 0, 0, TAU); ctx.fill();
+  ctx.fillStyle = "rgba(255,255,255,.95)";
+  circle(ctx, cx - 35, eyeY - 5, 4);
+  circle(ctx, cx + 27, eyeY - 5, 4);
+  ctx.strokeStyle = "#2c1b31"; ctx.lineWidth = 4;
+  ctx.beginPath(); ctx.arc(cx - 31, eyeY, 14, Math.PI * 1.06, Math.PI * 1.94); ctx.stroke();
+  ctx.beginPath(); ctx.arc(cx + 31, eyeY, 14, Math.PI * 1.06, Math.PI * 1.94); ctx.stroke();
+
+  /* nose, blush, mouth */
+  ctx.strokeStyle = "rgba(180,110,100,.5)"; ctx.lineWidth = 3;
+  ctx.beginPath(); ctx.moveTo(cx - 2, headCy + 26); ctx.quadraticCurveTo(cx + 6, headCy + 38, cx - 2, headCy + 42); ctx.stroke();
+
+  ctx.fillStyle = "rgba(255,138,150,.32)";
+  ctx.beginPath(); ctx.ellipse(cx - 48, headCy + 34, 18, 10, 0, 0, TAU); ctx.fill();
+  ctx.beginPath(); ctx.ellipse(cx + 48, headCy + 34, 18, 10, 0, 0, TAU); ctx.fill();
+
+  ctx.strokeStyle = "#b8546a"; ctx.lineWidth = 4;
+  ctx.beginPath(); ctx.moveTo(cx - 14, headCy + 58); ctx.quadraticCurveTo(cx, headCy + 70, cx + 14, headCy + 58); ctx.stroke();
+  ctx.fillStyle = "rgba(255,255,255,.35)";
+  circle(ctx, cx, headCy + 64, 5);
+
+  /* necklace */
+  ctx.strokeStyle = "rgba(232,190,120,.65)"; ctx.lineWidth = 2;
+  ctx.beginPath(); ctx.moveTo(cx - 30, shTop + 8); ctx.quadraticCurveTo(cx, shTop + 46, cx + 30, shTop + 8); ctx.stroke();
+  ctx.fillStyle = "#e8be78"; circle(ctx, cx, shTop + 30, 3.5);
+
+  /* accessories, all optional */
+  if(spec.hat){
+    ctx.fillStyle = "#e8b06a";
+    ctx.beginPath(); ctx.ellipse(cx, headCy - 34, rx + 10, 68, 0, Math.PI, TAU); ctx.fill();
+    ctx.fillStyle = "#c98b45";
+    ctx.beginPath(); ctx.ellipse(cx, headCy - 32, rx + 22, 16, -0.03, 0, TAU); ctx.fill();
+    ctx.fillStyle = "rgba(0,0,0,.18)";
+    ctx.fillRect(cx - rx - 6, headCy - 46, (rx + 6) * 2, 10);
+  }
+
+  if(spec.shades){
+    ctx.fillStyle = "#1b1f2b";
+    rrect(ctx, cx - 58, eyeY - 18, 47, 33, 12); ctx.fill();
+    rrect(ctx, cx + 11, eyeY - 18, 47, 33, 12); ctx.fill();
+    ctx.strokeStyle = "#1b1f2b"; ctx.lineWidth = 5;
+    ctx.beginPath(); ctx.moveTo(cx - 11, eyeY - 6); ctx.lineTo(cx + 11, eyeY - 6); ctx.stroke();
+    ctx.beginPath(); ctx.moveTo(cx - 58, eyeY - 8); ctx.lineTo(cx - rx + 4, eyeY - 2); ctx.stroke();
+    ctx.beginPath(); ctx.moveTo(cx + 58, eyeY - 8); ctx.lineTo(cx + rx - 4, eyeY - 2); ctx.stroke();
+    ctx.fillStyle = "rgba(255,255,255,.16)";
+    ctx.beginPath(); ctx.moveTo(cx - 48, eyeY - 14); ctx.lineTo(cx - 38, eyeY - 14); ctx.lineTo(cx - 50, eyeY + 6); ctx.closePath(); ctx.fill();
+    ctx.beginPath(); ctx.moveTo(cx + 21, eyeY - 14); ctx.lineTo(cx + 31, eyeY - 14); ctx.lineTo(cx + 19, eyeY + 6); ctx.closePath(); ctx.fill();
+  }
+
+  if(spec.headphones){
+    ctx.strokeStyle = "#232733"; ctx.lineWidth = 14; ctx.lineCap = "round";
+    ctx.beginPath(); ctx.arc(cx, headCy - 8, rx + 24, Math.PI * 1.12, Math.PI * 1.88); ctx.stroke();
+    ctx.fillStyle = "#2c3140";
+    ctx.beginPath(); ctx.ellipse(cx - rx - 18, headCy + 8, 17, 28, 0, 0, TAU); ctx.fill();
+    ctx.beginPath(); ctx.ellipse(cx + rx + 18, headCy + 8, 17, 28, 0, 0, TAU); ctx.fill();
+    ctx.fillStyle = "#ff9db8";
+    circle(ctx, cx - rx - 18, headCy + 8, 5);
+    circle(ctx, cx + rx + 18, headCy + 8, 5);
+  }
+
+  /* soft key light on the face */
+  const lg = ctx.createRadialGradient(cx - 30, headCy - 30, 10, cx, headCy, 230);
+  lg.addColorStop(0, "rgba(255,232,205,.12)");
+  lg.addColorStop(1, "rgba(255,232,205,0)");
+  ctx.fillStyle = lg; ctx.fillRect(0, 0, W, H);
+}
+
+function paintGrain(ctx, W, H, rnd){
+  for(let i = 0; i < 1500; i++){
+    const a = rnd();
+    ctx.fillStyle = a > .5
+      ? "rgba(255,255,255," + (rnd() * .07).toFixed(3) + ")"
+      : "rgba(0,0,0," + (rnd() * .08).toFixed(3) + ")";
+    ctx.fillRect(rnd() * W, rnd() * H, 1.5, 1.5);
+  }
+}
+
+function paintVignette(ctx, W, H){
+  const g = ctx.createRadialGradient(W / 2, H * .45, H * .2, W / 2, H * .45, H * .8);
+  g.addColorStop(0, "rgba(0,0,0,0)");
+  g.addColorStop(1, "rgba(0,0,0,.4)");
+  ctx.fillStyle = g; ctx.fillRect(0, 0, W, H);
+}
+
+function paintStamp(ctx, W, H, spec){
+  const d = new Date(spec.ts || Date.now());
+  const p = n => String(n).padStart(2, "0");
+  ctx.save();
+  ctx.shadowColor = "rgba(0,0,0,.6)";
+  ctx.shadowBlur = 6;
+  ctx.textAlign = "right";
+  ctx.fillStyle = "rgba(255,255,255,.82)";
+  ctx.font = "600 15px ui-monospace, Menlo, monospace";
+  ctx.fillText(`${p(d.getMonth()+1)}.${p(d.getDate())}.${d.getFullYear()}  ${p(d.getHours())}:${p(d.getMinutes())}`, W - 18, H - 18);
+  ctx.textAlign = "left";
+  ctx.fillStyle = "rgba(255,255,255,.5)";
+  ctx.font = "500 12px ui-monospace, Menlo, monospace";
+  ctx.fillText("CLAWRA CAM · 01", 18, 26);
+  ctx.restore();
+}
+
+/* ---------- compose one selfie ---------- */
+function drawSelfie(canvas, spec){
+  const ctx = canvas.getContext("2d");
+  const W = canvas.width, H = canvas.height;
+  const rnd = mulberry32(spec.seed || 1);
+
+  ctx.clearRect(0, 0, W, H);
+  paintScene(ctx, W, H, spec.loc || "room", spec.time || "day", rnd);
+
+  /* colour grade behind the figure so the face stays readable */
+  if(spec.time === "sunset"){
+    ctx.fillStyle = "rgba(255,120,60,.16)"; ctx.fillRect(0, 0, W, H);
+  }else if(spec.time === "night" && spec.loc !== "city" && spec.loc !== "night"){
+    ctx.fillStyle = "rgba(28,24,64,.26)"; ctx.fillRect(0, 0, W, H);
+  }
+
+  paintFigure(ctx, W, H, spec, rnd);
+
+  const leak = ctx.createRadialGradient(W * .92, H * .06, 0, W * .92, H * .06, H * .75);
+  leak.addColorStop(0, spec.time === "night" ? "rgba(120,150,255,.14)" : "rgba(255,196,140,.18)");
+  leak.addColorStop(1, "rgba(0,0,0,0)");
+  ctx.fillStyle = leak; ctx.fillRect(0, 0, W, H);
+
+  paintGrain(ctx, W, H, rnd);
+  paintVignette(ctx, W, H);
+  paintStamp(ctx, W, H, spec);
+}
+
+/* ---------- start ---------- */
+renderAll();
+setStatus("online");
+greetOnEmpty();
+
+})();
+</script>
+</body>
+</html>

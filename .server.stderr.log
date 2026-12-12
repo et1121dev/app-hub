@@ -1,0 +1,179 @@
+127.0.0.1 - "GET / HTTP/1.1" 200 -
+127.0.0.1 - "GET /coach/index.html HTTP/1.1" 200 -
+127.0.0.1 - "GET /coach/lift.html HTTP/1.1" 200 -
+127.0.0.1 - "GET /api/lift HTTP/1.1" 200 -
+127.0.0.1 - "GET /index.html HTTP/1.1" 200 -
+127.0.0.1 - "GET /coach/workouts.json HTTP/1.1" 200 -
+127.0.0.1 - "GET /coach/suunto.json HTTP/1.1" 200 -
+127.0.0.1 - "GET /api/lift HTTP/1.1" 200 -
+127.0.0.1 - "GET /index.html HTTP/1.1" 200 -
+127.0.0.1 - "GET /index.html HTTP/1.1" 200 -
+127.0.0.1 - "GET /index.html HTTP/1.1" 200 -
+127.0.0.1 - "GET /wordperfect.html HTTP/1.1" 200 -
+127.0.0.1 - "GET /eudora.html HTTP/1.1" 200 -
+127.0.0.1 - "GET /coach/index.html HTTP/1.1" 304 -
+127.0.0.1 - "GET /coach/workouts.json HTTP/1.1" 200 -
+127.0.0.1 - "GET /coach/suunto.json HTTP/1.1" 200 -
+127.0.0.1 - "GET /api/lift HTTP/1.1" 200 -
+127.0.0.1 - "GET /index.html HTTP/1.1" 304 -
+127.0.0.1 - "GET /coach/workouts.json HTTP/1.1" 200 -
+127.0.0.1 - "GET /coach/suunto.json HTTP/1.1" 200 -
+127.0.0.1 - "GET /api/lift HTTP/1.1" 200 -
+127.0.0.1 - "GET /index.html HTTP/1.1" 200 -
+127.0.0.1 - "GET /eink.html HTTP/1.1" 200 -
+127.0.0.1 - "GET /index.html HTTP/1.1" 304 -
+127.0.0.1 - "GET /wordperfect.html HTTP/1.1" 304 -
+127.0.0.1 - "GET /eudora.html HTTP/1.1" 304 -
+127.0.0.1 - "GET /index.html HTTP/1.1" 304 -
+127.0.0.1 - "GET /index.html HTTP/1.1" 200 -
+127.0.0.1 - "GET /stocks.html HTTP/1.1" 200 -
+127.0.0.1 - "GET /index.html HTTP/1.1" 304 -
+127.0.0.1 - "GET /index.html HTTP/1.1" 200 -
+127.0.0.1 - "GET /eudora.html HTTP/1.1" 304 -
+127.0.0.1 - "GET /index.html HTTP/1.1" 200 -
+127.0.0.1 - "GET /index.html HTTP/1.1" 200 -
+127.0.0.1 - "GET /index.html HTTP/1.1" 200 -
+127.0.0.1 - "GET /index.html HTTP/1.1" 200 -
+127.0.0.1 - "GET /index.html HTTP/1.1" 200 -
+127.0.0.1 - "GET /clawra.html HTTP/1.1" 200 -
+127.0.0.1 - "GET /index.html HTTP/1.1" 304 -
+127.0.0.1 - "GET /index.html HTTP/1.1" 200 -
+127.0.0.1 - "GET /littlewriter.html HTTP/1.1" 200 -
+127.0.0.1 - "GET /index.html HTTP/1.1" 304 -
+127.0.0.1 - "GET /littlewriter.html HTTP/1.1" 304 -
+127.0.0.1 - "GET /index.html HTTP/1.1" 200 -
+127.0.0.1 - "GET /littlewriter.html HTTP/1.1" 200 -
+127.0.0.1 - "GET /index.html HTTP/1.1" 304 -
+127.0.0.1 - "GET /clawra.html HTTP/1.1" 304 -
+127.0.0.1 - "GET /index.html HTTP/1.1" 304 -
+127.0.0.1 - "GET /eink.html HTTP/1.1" 304 -
+127.0.0.1 - "GET /index.html HTTP/1.1" 200 -
+127.0.0.1 - "GET /bible.html HTTP/1.1" 200 -
+127.0.0.1 - "GET /index.html HTTP/1.1" 304 -
+127.0.0.1 - "GET /littlewriter.html HTTP/1.1" 304 -
+127.0.0.1 - "GET /bible.html HTTP/1.1" 304 -
+127.0.0.1 - "GET /index.html HTTP/1.1" 304 -
+127.0.0.1 - "GET /bible.html HTTP/1.1" 200 -
+127.0.0.1 - "GET /index.html HTTP/1.1" 200 -
+127.0.0.1 - "GET /bible.html HTTP/1.1" 304 -
+127.0.0.1 - code 404, message File not found
+127.0.0.1 - code 404, message File not found
+127.0.0.1 - "GET /index.html HTTP/1.1" 200 -
+127.0.0.1 - code 404, message File not found
+127.0.0.1 - "GET /apple-touch-icon-precomposed.png HTTP/1.1" 404 -
+127.0.0.1 - "GET /apple-touch-icon.png HTTP/1.1" 404 -
+127.0.0.1 - "GET /favicon.ico HTTP/1.1" 404 -
+127.0.0.1 - "GET / HTTP/1.1" 200 -
+127.0.0.1 - "GET / HTTP/1.1" 200 -
+127.0.0.1 - code 404, message File not found
+127.0.0.1 - "GET /apple-touch-icon-precomposed.png HTTP/1.1" 404 -
+127.0.0.1 - code 404, message File not found
+127.0.0.1 - "GET /apple-touch-icon.png HTTP/1.1" 404 -
+127.0.0.1 - code 404, message File not found
+127.0.0.1 - "GET /favicon.ico HTTP/1.1" 404 -
+127.0.0.1 - code 404, message File not found
+127.0.0.1 - "GET /apple-touch-icon-precomposed.png HTTP/1.1" 404 -
+127.0.0.1 - code 404, message File not found
+127.0.0.1 - "GET /apple-touch-icon.png HTTP/1.1" 404 -
+127.0.0.1 - code 404, message File not found
+127.0.0.1 - "GET /favicon.ico HTTP/1.1" 404 -
+127.0.0.1 - "GET / HTTP/1.1" 200 -
+127.0.0.1 - code 404, message File not found
+127.0.0.1 - "GET /apple-touch-icon-precomposed.png HTTP/1.1" 404 -
+127.0.0.1 - code 404, message File not found
+127.0.0.1 - "GET /apple-touch-icon.png HTTP/1.1" 404 -
+127.0.0.1 - code 404, message File not found
+127.0.0.1 - "GET /favicon.ico HTTP/1.1" 404 -
+127.0.0.1 - code 404, message File not found
+127.0.0.1 - "GET /apple-touch-icon-precomposed.png HTTP/1.1" 404 -
+127.0.0.1 - code 404, message File not found
+127.0.0.1 - "GET /apple-touch-icon.png HTTP/1.1" 404 -
+127.0.0.1 - code 404, message File not found
+127.0.0.1 - "GET /favicon.ico HTTP/1.1" 404 -
+127.0.0.1 - "GET /coach/index.html HTTP/1.1" 200 -
+127.0.0.1 - "GET / HTTP/1.1" 200 -
+127.0.0.1 - code 404, message File not found
+127.0.0.1 - "GET /apple-touch-icon-precomposed.png HTTP/1.1" 404 -
+127.0.0.1 - code 404, message File not found
+127.0.0.1 - "GET /apple-touch-icon.png HTTP/1.1" 404 -
+127.0.0.1 - code 404, message File not found
+127.0.0.1 - "GET /favicon.ico HTTP/1.1" 404 -
+127.0.0.1 - "GET /bible.html HTTP/1.1" 200 -
+127.0.0.1 - "GET /index.html HTTP/1.1" 304 -
+127.0.0.1 - code 404, message File not found
+127.0.0.1 - "GET /apple-touch-icon-precomposed.png HTTP/1.1" 404 -
+127.0.0.1 - code 404, message File not found
+127.0.0.1 - "GET /apple-touch-icon.png HTTP/1.1" 404 -
+127.0.0.1 - code 404, message File not found
+127.0.0.1 - "GET /favicon.ico HTTP/1.1" 404 -
+127.0.0.1 - "GET /coach/index.html HTTP/1.1" 200 -
+127.0.0.1 - "GET /coach/workouts.json HTTP/1.1" 200 -
+127.0.0.1 - "GET /coach/suunto.json HTTP/1.1" 200 -
+127.0.0.1 - "GET /api/lift HTTP/1.1" 200 -
+127.0.0.1 - "GET /coach/index.html HTTP/1.1" 200 -
+127.0.0.1 - "GET /api/lift HTTP/1.1" 200 -
+127.0.0.1 - code 404, message not found
+127.0.0.1 - "POST /api/coach HTTP/1.1" 404 -
+127.0.0.1 - "GET /coach/index.html HTTP/1.1" 200 -
+127.0.0.1 - "GET /api/lift HTTP/1.1" 200 -
+127.0.0.1 - "POST /api/coach HTTP/1.1" 200 -
+127.0.0.1 - "POST /api/coach HTTP/1.1" 200 -
+127.0.0.1 - "GET /api/lift HTTP/1.1" 200 -
+Traceback (most recent call last):
+  File "/Users/masterchief/Projects/app-hub/coach/server.py", line 287, in <module>
+    main()
+  File "/Users/masterchief/Projects/app-hub/coach/server.py", line 278, in main
+    server = ThreadingHTTPServer(("0.0.0.0", port), Handler)
+  File "/Library/Developer/CommandLineTools/Library/Frameworks/Python3.framework/Versions/3.9/lib/python3.9/socketserver.py", line 452, in __init__
+    self.server_bind()
+  File "/Library/Developer/CommandLineTools/Library/Frameworks/Python3.framework/Versions/3.9/lib/python3.9/http/server.py", line 138, in server_bind
+    socketserver.TCPServer.server_bind(self)
+  File "/Library/Developer/CommandLineTools/Library/Frameworks/Python3.framework/Versions/3.9/lib/python3.9/socketserver.py", line 466, in server_bind
+    self.socket.bind(self.server_address)
+OSError: [Errno 48] Address already in use
+Traceback (most recent call last):
+  File "/Users/masterchief/Projects/app-hub/coach/server.py", line 287, in <module>
+    main()
+  File "/Users/masterchief/Projects/app-hub/coach/server.py", line 278, in main
+    server = ThreadingHTTPServer(("0.0.0.0", port), Handler)
+  File "/Library/Developer/CommandLineTools/Library/Frameworks/Python3.framework/Versions/3.9/lib/python3.9/socketserver.py", line 452, in __init__
+    self.server_bind()
+  File "/Library/Developer/CommandLineTools/Library/Frameworks/Python3.framework/Versions/3.9/lib/python3.9/http/server.py", line 138, in server_bind
+    socketserver.TCPServer.server_bind(self)
+  File "/Library/Developer/CommandLineTools/Library/Frameworks/Python3.framework/Versions/3.9/lib/python3.9/socketserver.py", line 466, in server_bind
+    self.socket.bind(self.server_address)
+OSError: [Errno 48] Address already in use
+127.0.0.1 - "GET /coach/index.html HTTP/1.1" 200 -
+127.0.0.1 - "GET /api/lift HTTP/1.1" 200 -
+127.0.0.1 - "POST /api/coach HTTP/1.1" 200 -
+127.0.0.1 - "GET /coach/index.html HTTP/1.1" 200 -
+127.0.0.1 - "GET /api/lift HTTP/1.1" 200 -
+127.0.0.1 - "POST /api/coach HTTP/1.1" 200 -
+Traceback (most recent call last):
+  File "/Users/masterchief/Projects/app-hub/coach/server.py", line 287, in <module>
+    main()
+  File "/Users/masterchief/Projects/app-hub/coach/server.py", line 278, in main
+    server = ThreadingHTTPServer(("0.0.0.0", port), Handler)
+  File "/Library/Developer/CommandLineTools/Library/Frameworks/Python3.framework/Versions/3.9/lib/python3.9/socketserver.py", line 452, in __init__
+    self.server_bind()
+  File "/Library/Developer/CommandLineTools/Library/Frameworks/Python3.framework/Versions/3.9/lib/python3.9/http/server.py", line 138, in server_bind
+    socketserver.TCPServer.server_bind(self)
+  File "/Library/Developer/CommandLineTools/Library/Frameworks/Python3.framework/Versions/3.9/lib/python3.9/socketserver.py", line 466, in server_bind
+    self.socket.bind(self.server_address)
+OSError: [Errno 48] Address already in use
+127.0.0.1 - "GET /coach/index.html HTTP/1.1" 200 -
+127.0.0.1 - "POST /api/coach HTTP/1.1" 200 -
+127.0.0.1 - "GET /coach/index.html HTTP/1.1" 200 -
+127.0.0.1 - "GET /coach/workouts.json HTTP/1.1" 200 -
+127.0.0.1 - "GET /coach/suunto.json HTTP/1.1" 200 -
+127.0.0.1 - "GET /api/lift HTTP/1.1" 200 -
+127.0.0.1 - "POST /api/coach HTTP/1.1" 200 -
+127.0.0.1 - "GET /index.html HTTP/1.1" 304 -
+127.0.0.1 - code 404, message File not found
+127.0.0.1 - "GET /apple-touch-icon.png HTTP/1.1" 404 -
+127.0.0.1 - code 404, message File not found
+127.0.0.1 - "GET /favicon.ico HTTP/1.1" 404 -
+127.0.0.1 - code 404, message File not found
+127.0.0.1 - "GET /apple-touch-icon-precomposed.png HTTP/1.1" 404 -
+127.0.0.1 - "GET /bible.html HTTP/1.1" 304 -
+127.0.0.1 - "GET /bible.html HTTP/1.1" 200 -

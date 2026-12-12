@@ -1,0 +1,964 @@
+<!doctype html>
+<html lang="en">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width, initial-scale=1">
+<title>Stock Watch — Chief's apps</title>
+<style>
+  /* Dark terminal/dashboard aesthetic. All visuals are CSS/canvas; no external assets. */
+  :root{
+    --bg:#0b1016;
+    --bg2:#0f1620;
+    --panel:#121b27;
+    --panel2:#0f1822;
+    --line:#223044;
+    --line2:#2b3d55;
+    --ink:#e6edf7;
+    --muted:#8a9bb2;
+    --dim:#607286;
+    --accent:#59d0c0;
+    --up:#3dd68c;
+    --down:#ff6b6b;
+    --warn:#f2c35e;
+    --mono: ui-monospace, "SF Mono", Menlo, Consolas, "Liberation Mono", monospace;
+    --sans: -apple-system, BlinkMacSystemFont, "Segoe UI", Roboto, Helvetica, Arial, sans-serif;
+  }
+  *{box-sizing:border-box}
+  html,body{height:100%}
+  body{
+    margin:0;
+    background:
+      radial-gradient(1000px 500px at 10% -10%, #16263a 0%, transparent 60%),
+      radial-gradient(800px 500px at 100% 0%, #132a28 0%, transparent 55%),
+      var(--bg);
+    color:var(--ink);
+    font:14px/1.45 var(--sans);
+  }
+  /* Subtle scanline/grid texture for terminal feel */
+  body:before{
+    content:""; position:fixed; inset:0; pointer-events:none; opacity:.18;
+    background-image: linear-gradient(rgba(255,255,255,.02) 1px, transparent 1px);
+    background-size:100% 3px;
+  }
+  .app{max-width:1360px; margin:0 auto; padding:18px 18px 28px; position:relative;}
+  .topbar{
+    display:flex; align-items:flex-end; justify-content:space-between; gap:16px;
+    padding:10px 4px 18px; border-bottom:1px solid var(--line); margin-bottom:18px;
+  }
+  .brand{display:flex; align-items:baseline; gap:14px; flex-wrap:wrap;}
+  .brand h1{
+    margin:0; font-size:24px; letter-spacing:.02em; font-weight:700;
+    font-family:var(--mono);
+  }
+  .brand h1 .dot{color:var(--accent);}
+  .brand .sub{color:var(--muted); font-size:13px;}
+  .topbar-right{display:flex; align-items:center; gap:16px; flex-wrap:wrap; color:var(--muted); font-size:12px;}
+  .live-pill{
+    display:inline-flex; align-items:center; gap:8px; padding:5px 10px;
+    border:1px solid #24423d; background:#0f1f1e; color:#9ad9d1; border-radius:999px;
+    font-family:var(--mono); font-size:11px; letter-spacing:.06em; text-transform:uppercase;
+  }
+  .live-pill .led{width:7px; height:7px; border-radius:50%; background:var(--accent); box-shadow:0 0 0 3px rgba(89,208,192,.12);}
+  .back{color:var(--muted); text-decoration:none; font-size:12px; border-bottom:1px solid transparent;}
+  .back:hover{color:var(--ink); border-bottom-color:var(--muted);}
+  .clock{font-family:var(--mono); color:#9fb0c6; min-width:150px; text-align:right;}
+
+  .layout{
+    display:grid; grid-template-columns: 380px minmax(0,1fr); gap:18px; align-items:stretch;
+  }
+  @media (max-width: 980px){
+    .layout{grid-template-columns:1fr;}
+    .clock{text-align:left; min-width:0;}
+  }
+
+  .panel{
+    background:linear-gradient(180deg, rgba(255,255,255,.015), rgba(255,255,255,0)), var(--panel);
+    border:1px solid var(--line);
+    border-radius:14px;
+    overflow:hidden;
+  }
+  .panel-hd{
+    display:flex; align-items:center; justify-content:space-between; gap:10px;
+    padding:14px 16px; border-bottom:1px solid var(--line); background:rgba(0,0,0,.12);
+  }
+  .panel-title{
+    margin:0; font-size:12px; font-weight:700; letter-spacing:.14em; text-transform:uppercase;
+    color:#b9c9dc; font-family:var(--mono);
+  }
+  .panel-title .muted{color:var(--dim); font-weight:500;}
+  .panel-body{padding:14px 16px;}
+
+  /* Watchlist */
+  .watchlist-panel{display:flex; flex-direction:column; min-height:640px;}
+  .add-row{display:flex; gap:8px; padding:12px 16px; border-bottom:1px solid var(--line);}
+  .add-row input{
+    flex:1; min-width:0; background:#0b131d; color:var(--ink); border:1px solid var(--line2);
+    border-radius:8px; padding:9px 11px; font:13px var(--mono); outline:none;
+  }
+  .add-row input::placeholder{color:#6f8198;}
+  .add-row input:focus{border-color:#3e7a73; box-shadow:0 0 0 2px rgba(89,208,192,.08);}
+  .btn{
+    background:#162231; color:var(--ink); border:1px solid var(--line2); border-radius:8px;
+    padding:9px 12px; font:12px var(--mono); cursor:pointer; white-space:nowrap;
+  }
+  .btn:hover{background:#1a2a3d; border-color:#3a5676;}
+  .btn:active{transform:translateY(1px);}
+  .btn-accent{background:#132a28; border-color:#2a5a54; color:#a6ece3;}
+  .btn-accent:hover{background:#163331;}
+  .btn-ghost{background:transparent; border-color:transparent; color:var(--muted); padding:6px 8px;}
+  .btn-ghost:hover{color:var(--ink); background:#162231; border-color:var(--line);}
+  .add-msg{min-height:0; padding:0 16px; font-size:12px; color:var(--warn);}
+  .add-msg:not(:empty){padding:6px 16px 0;}
+
+  .wl-head{
+    display:grid; grid-template-columns: minmax(0,1.1fr) 86px 86px 72px 28px;
+    gap:8px; padding:10px 16px; border-bottom:1px solid var(--line);
+    font-size:10px; letter-spacing:.1em; text-transform:uppercase; color:var(--dim); font-family:var(--mono);
+  }
+  .wl-list{flex:1; overflow:auto; min-height:0;}
+  .wl-row{
+    display:grid; grid-template-columns: minmax(0,1.1fr) 86px 86px 72px 28px;
+    gap:8px; align-items:center; padding:12px 16px; border-bottom:1px solid #182333;
+    cursor:pointer; position:relative;
+  }
+  .wl-row:hover{background:#152131;}
+  .wl-row.selected{background:#132234; box-shadow:inset 3px 0 0 var(--accent);}
+  .wl-sym{font-family:var(--mono); font-weight:700; font-size:14px; color:#f0f5fb; letter-spacing:.02em;}
+  .wl-name{font-size:11px; color:var(--dim); margin-top:2px; white-space:nowrap; overflow:hidden; text-overflow:ellipsis;}
+  .wl-price{font-family:var(--mono); font-size:13px; text-align:right; color:#e8eef7;}
+  .wl-chg{font-family:var(--mono); font-size:12px; text-align:right; line-height:1.3;}
+  .up{color:var(--up);}
+  .down{color:var(--down);}
+  .flat{color:var(--muted);}
+  .wl-spark{display:flex; justify-content:flex-end; align-items:center;}
+  .wl-spark svg{display:block; width:72px; height:28px;}
+  .wl-remove{
+    width:28px; height:28px; border:1px solid transparent; background:transparent; color:#6f8198;
+    border-radius:6px; cursor:pointer; font-size:16px; line-height:1; display:flex; align-items:center; justify-content:center;
+  }
+  .wl-remove:hover{color:#ff9a9a; background:#2a171a; border-color:#5a2a30;}
+  .wl-empty{padding:28px 16px; color:var(--muted); font-size:13px; text-align:center;}
+
+  /* Detail column */
+  .detail-col{display:flex; flex-direction:column; gap:18px; min-width:0;}
+  .detail-top{
+    display:grid; grid-template-columns: minmax(0,1fr) auto; gap:16px; align-items:start;
+    padding:18px 18px 14px; border-bottom:1px solid var(--line);
+  }
+  .ticker-id{display:flex; align-items:baseline; gap:12px; flex-wrap:wrap;}
+  .ticker-sym{font-family:var(--mono); font-size:30px; font-weight:700; letter-spacing:.01em; margin:0;}
+  .ticker-name{color:var(--muted); font-size:14px;}
+  .ticker-exch{
+    font-size:10px; letter-spacing:.1em; text-transform:uppercase; color:#8ea2b8;
+    border:1px solid #2a3a50; padding:3px 7px; border-radius:4px; font-family:var(--mono);
+  }
+  .price-block{text-align:right;}
+  .big-price{font-family:var(--mono); font-size:38px; font-weight:700; line-height:1; letter-spacing:-.01em;}
+  .big-chg{margin-top:8px; font-family:var(--mono); font-size:14px;}
+  .price-meta{margin-top:8px; font-size:11px; color:var(--dim); font-family:var(--mono);}
+
+  .stats{
+    display:grid; grid-template-columns: repeat(5, minmax(0,1fr)); gap:0;
+    border-bottom:1px solid var(--line);
+  }
+  @media (max-width: 700px){
+    .stats{grid-template-columns: repeat(2, minmax(0,1fr));}
+    .detail-top{grid-template-columns:1fr;}
+    .price-block{text-align:left;}
+  }
+  .stat{padding:12px 18px; border-right:1px solid #182333;}
+  .stat:last-child{border-right:0;}
+  .stat-label{font-size:10px; letter-spacing:.1em; text-transform:uppercase; color:var(--dim); font-family:var(--mono); margin-bottom:5px;}
+  .stat-val{font-size:15px; font-family:var(--mono); color:#e9eff7;}
+  .stat-val.small{font-size:13px;}
+
+  .chart-wrap{padding:16px 18px 18px;}
+  .chart-hd{
+    display:flex; align-items:center; justify-content:space-between; gap:12px; margin-bottom:12px; flex-wrap:wrap;
+  }
+  .chart-title{font-size:12px; color:var(--muted);}
+  .chart-title strong{color:#d7e3f2; font-weight:600;}
+  .chart-legend{display:flex; gap:14px; align-items:center; font-size:11px; color:var(--dim); font-family:var(--mono);}
+  .leg{display:flex; align-items:center; gap:6px;}
+  .leg-line{width:16px; height:2px; background:var(--accent); border-radius:2px;}
+  .leg-line.ref{background:#5f728a;}
+  .chart-canvas-wrap{
+    position:relative; width:100%; height:320px; background:#0a121b;
+    border:1px solid #1a2838; border-radius:10px; overflow:hidden;
+  }
+  canvas#priceChart{display:block; width:100%; height:100%;}
+  .chart-note{margin-top:10px; font-size:11px; color:var(--dim);}
+
+  /* AI monitor */
+  .ai-panel .panel-hd{align-items:flex-start;}
+  .ai-badge{
+    display:inline-flex; align-items:center; gap:6px; font-size:10px; letter-spacing:.08em; text-transform:uppercase;
+    color:#c9b47a; background:#211d12; border:1px solid #4a4024; padding:4px 8px; border-radius:999px;
+    font-family:var(--mono); white-space:nowrap;
+  }
+  .ai-grid{display:grid; grid-template-columns: minmax(0,1fr) minmax(0,1fr); gap:14px;}
+  @media (max-width: 800px){ .ai-grid{grid-template-columns:1fr;} }
+  .insight{
+    background:#0d1520; border:1px solid #1d2b3d; border-radius:10px; padding:14px 14px 13px;
+  }
+  .insight-head{display:flex; align-items:center; gap:10px; margin-bottom:8px;}
+  .insight-icon{
+    width:22px; height:22px; border-radius:6px; display:flex; align-items:center; justify-content:center;
+    font-size:12px; font-family:var(--mono); font-weight:700; flex:none;
+    border:1px solid var(--line2); background:#131d2a; color:#b7c7da;
+  }
+  .insight-icon.bull{color:var(--up); border-color:#1f4a38; background:#0f211a;}
+  .insight-icon.bear{color:var(--down); border-color:#4a2628; background:#211214;}
+  .insight-icon.warn{color:var(--warn); border-color:#4a3f22; background:#201c10;}
+  .insight-label{font-size:10px; letter-spacing:.1em; text-transform:uppercase; color:var(--dim); font-family:var(--mono);}
+  .insight-text{font-size:13px; line-height:1.6; color:#d6e1ee; margin:0;}
+  .ai-footer{
+    margin-top:14px; padding:12px 14px; border:1px dashed #3a3a2a; background:#16160f; border-radius:10px;
+    color:#cfc59a; font-size:12px; line-height:1.6;
+  }
+  .ai-footer strong{color:#f0d98a;}
+  .ai-summary{
+    padding:14px 16px; border-bottom:1px solid var(--line); color:#c9d7e8; font-size:13px; line-height:1.7;
+  }
+  .ai-summary .label{color:var(--accent); font-family:var(--mono); font-size:11px; letter-spacing:.06em; text-transform:uppercase; margin-right:8px;}
+  .footer{
+    margin-top:18px; padding:14px 4px 0; border-top:1px solid var(--line);
+    display:flex; justify-content:space-between; gap:12px; flex-wrap:wrap;
+    color:var(--dim); font-size:11px;
+  }
+  .footer code{font-family:var(--mono); color:#8ea2b8;}
+</style>
+</head>
+<body>
+<div class="app">
+  <header class="topbar">
+    <div class="brand">
+      <h1>STOCK<span class="dot">_</span>WATCH</h1>
+      <span class="sub">Watchlist &amp; AI monitor · demo prototype</span>
+    </div>
+    <div class="topbar-right">
+      <a class="back" href="index.html">← Back to Hub</a>
+      <span class="live-pill"><span class="led"></span>Mock feed</span>
+      <span class="clock" id="clock">—</span>
+    </div>
+  </header>
+
+  <div class="layout">
+    <!-- LEFT: Watchlist -->
+    <section class="panel watchlist-panel">
+      <div class="panel-hd">
+        <h2 class="panel-title">Watchlist <span class="muted" id="wlCount">(0)</span></h2>
+        <span style="font-size:11px;color:var(--dim);font-family:var(--mono);">LOCAL ONLY</span>
+      </div>
+      <div class="add-row">
+        <input id="addInput" type="text" placeholder="Add ticker, e.g. MSFT" maxlength="16" spellcheck="false" autocomplete="off">
+        <button class="btn btn-accent" id="addBtn" type="button">+ Add</button>
+      </div>
+      <div class="add-msg" id="addMsg"></div>
+      <div class="wl-head">
+        <div>Symbol</div>
+        <div style="text-align:right">Price</div>
+        <div style="text-align:right">Change</div>
+        <div style="text-align:right">Day</div>
+        <div></div>
+      </div>
+      <div class="wl-list" id="wlList"></div>
+    </section>
+
+    <!-- RIGHT: Detail + chart + AI -->
+    <div class="detail-col">
+      <section class="panel" id="detailPanel">
+        <div class="detail-top">
+          <div>
+            <div class="ticker-id">
+              <h2 class="ticker-sym" id="dSymbol">—</h2>
+              <span class="ticker-name" id="dName">Select a stock</span>
+              <span class="ticker-exch" id="dExch">—</span>
+            </div>
+            <div style="margin-top:10px;font-size:12px;color:var(--dim);font-family:var(--mono);" id="dSession">—</div>
+          </div>
+          <div class="price-block">
+            <div class="big-price" id="dPrice">—</div>
+            <div class="big-chg" id="dChange">—</div>
+            <div class="price-meta" id="dMeta">mock delayed quote</div>
+          </div>
+        </div>
+        <div class="stats">
+          <div class="stat"><div class="stat-label">Open</div><div class="stat-val" id="sOpen">—</div></div>
+          <div class="stat"><div class="stat-label">Day High</div><div class="stat-val" id="sHigh">—</div></div>
+          <div class="stat"><div class="stat-label">Day Low</div><div class="stat-val" id="sLow">—</div></div>
+          <div class="stat"><div class="stat-label">Prev Close</div><div class="stat-val" id="sPrev">—</div></div>
+          <div class="stat"><div class="stat-label">Volume</div><div class="stat-val small" id="sVol">—</div></div>
+        </div>
+        <div class="chart-wrap">
+          <div class="chart-hd">
+            <div class="chart-title"><strong id="chartTitle">Price movement</strong> <span id="chartRange" style="color:var(--dim)">· 60 sessions</span></div>
+            <div style="display:flex;gap:10px;align-items:center;flex-wrap:wrap;">
+              <div class="chart-legend">
+                <span class="leg"><span class="leg-line"></span>Price</span>
+                <span class="leg"><span class="leg-line ref"></span>Prev close</span>
+              </div>
+              <button class="btn" id="refreshBtn" type="button" title="Re-generate recent movement">↻ Refresh</button>
+            </div>
+          </div>
+          <div class="chart-canvas-wrap">
+            <canvas id="priceChart"></canvas>
+          </div>
+          <div class="chart-note">Chart is a seeded random walk for demo purposes — deterministic per ticker until refreshed. Not real market data.</div>
+        </div>
+      </section>
+
+      <section class="panel ai-panel">
+        <div class="panel-hd">
+          <h2 class="panel-title">AI Monitor <span class="muted">/ Insights</span></h2>
+          <span class="ai-badge">Demo · mock AI</span>
+        </div>
+        <div class="ai-summary" id="aiSummary">
+          <span class="label">Summary</span><span id="aiSummaryText">Select a stock to generate insights.</span>
+        </div>
+        <div class="panel-body">
+          <div class="ai-grid" id="aiGrid"></div>
+          <div class="ai-footer">
+            <strong>Not financial advice.</strong> These insights are rule-based observations generated from mock/demo data in your browser. They are for prototype look-and-feel only and should not be used to make investment decisions.
+          </div>
+        </div>
+      </section>
+    </div>
+  </div>
+
+  <footer class="footer">
+    <div>Stock Watch prototype · static file · no network calls · data is simulated locally.</div>
+    <div>Tip: add any ticker symbol; unknown tickers get a plausible mock profile.</div>
+  </footer>
+</div>
+
+<script>
+/*
+  Stock Watch demo.
+  - All data is local/mock. No network calls.
+  - A seeded PRNG makes each ticker's history stable (same ticker => same shape).
+  - "Refresh" re-generates recent movement using a fresh seed.
+  - AI insights are simple rules over the mock numbers, labelled as demo only.
+*/
+
+(function () {
+  "use strict";
+
+  // ---------- Utilities ----------
+  function clamp(n, a, b) { return Math.max(a, Math.min(b, n)); }
+
+  // Small deterministic string hash -> 32-bit seed.
+  function hashSeed(str) {
+    let h = 2166136261 >>> 0;
+    for (let i = 0; i < str.length; i++) {
+      h ^= str.charCodeAt(i);
+      h = Math.imul(h, 16777619);
+    }
+    return h >>> 0;
+  }
+
+  // Mulberry32: tiny fast PRNG, good enough for demo visuals.
+  function mulberry32(seed) {
+    let t = seed >>> 0;
+    return function () {
+      t += 0x6D2B79F5;
+      let r = Math.imul(t ^ (t >>> 15), t | 1);
+      r ^= r + Math.imul(r ^ (r >>> 7), r | 61);
+      return ((r ^ (r >>> 14)) >>> 0) / 4294967296;
+    };
+  }
+
+  function fmtPrice(n, currency) {
+    const abs = Math.abs(n);
+    const digits = abs >= 1000 ? 2 : abs >= 1 ? 2 : 4;
+    const s = n.toFixed(digits);
+    if (currency === "HKD") return "HK$" + s;
+    if (currency === "CNY") return "¥" + s;
+    return "$" + s;
+  }
+
+  function fmtChange(n, currency) {
+    const sign = n > 0 ? "+" : (n < 0 ? "-" : "");
+    return sign + fmtPrice(Math.abs(n), currency);
+  }
+
+  function fmtPct(n) {
+    const sign = n > 0 ? "+" : (n < 0 ? "" : "");
+    return sign + n.toFixed(2) + "%";
+  }
+
+  function fmtVol(n) {
+    if (n >= 1e9) return (n / 1e9).toFixed(2) + "B";
+    if (n >= 1e6) return (n / 1e6).toFixed(2) + "M";
+    if (n >= 1e3) return (n / 1e3).toFixed(1) + "K";
+    return String(Math.round(n));
+  }
+
+  function cssVar(name) {
+    return getComputedStyle(document.documentElement).getPropertyValue(name).trim();
+  }
+
+  // ---------- Default tickers ----------
+  const DEFAULTS = [
+    { symbol: "AAPL",     name: "Apple Inc.",           exchange: "NASDAQ", currency: "USD", base: 189.30,  vol: 58200000 },
+    { symbol: "TSLA",     name: "Tesla, Inc.",          exchange: "NASDAQ", currency: "USD", base: 172.80,  vol: 98400000 },
+    { symbol: "NVDA",     name: "NVIDIA Corporation",   exchange: "NASDAQ", currency: "USD", base: 118.40,  vol: 221000000 },
+    { symbol: "0700.HK",  name: "Tencent Holdings",     exchange: "HKEX",   currency: "HKD", base: 372.60,  vol: 18400000 },
+    { symbol: "000001.SZ",name: "Ping An Bank",         exchange: "SZSE",   currency: "CNY", base: 10.85,   vol: 132000000 }
+  ];
+
+  // A few extra profiles so manually added common tickers look sensible.
+  const KNOWN = {
+    "MSFT":   { name: "Microsoft Corp.",      exchange: "NASDAQ", currency: "USD", base: 415.20, vol: 24500000 },
+    "AMZN":   { name: "Amazon.com, Inc.",     exchange: "NASDAQ", currency: "USD", base: 182.50, vol: 40200000 },
+    "GOOGL":  { name: "Alphabet Inc.",        exchange: "NASDAQ", currency: "USD", base: 174.10, vol: 28600000 },
+    "META":   { name: "Meta Platforms",       exchange: "NASDAQ", currency: "USD", base: 504.30, vol: 15300000 },
+    "AMD":    { name: "Advanced Micro Devices", exchange:"NASDAQ", currency: "USD", base: 160.40, vol: 56800000 },
+    "BABA":   { name: "Alibaba Group",        exchange: "NYSE",   currency: "USD", base: 78.20,  vol: 19800000 },
+    "600519.SH": { name:"Kweichow Moutai",     exchange: "SSE",    currency: "CNY", base: 1538.0, vol: 3200000 },
+    "9988.HK":{ name: "Alibaba Group (HK)",   exchange: "HKEX",   currency: "HKD", base: 75.40,  vol: 28600000 }
+  };
+
+  function profileFor(symbol) {
+    const sym = symbol.toUpperCase().trim();
+    const found = DEFAULTS.find(d => d.symbol === sym) || (KNOWN[sym] ? { symbol: sym, ...KNOWN[sym] } : null);
+    if (found) return { ...found, symbol: sym };
+    // Fallback for arbitrary tickers: derive a plausible mock profile from the symbol.
+    const rng = mulberry32(hashSeed("profile:" + sym));
+    const isHK = sym.endsWith(".HK");
+    const isCN = sym.endsWith(".SZ") || sym.endsWith(".SH");
+    const currency = isHK ? "HKD" : isCN ? "CNY" : "USD";
+    const exchange = isHK ? "HKEX" : sym.endsWith(".SZ") ? "SZSE" : sym.endsWith(".SH") ? "SSE" : "MOCK";
+    const base = isCN ? (8 + rng() * 180) : isHK ? (20 + rng() * 500) : (15 + rng() * 450);
+    const vol = Math.floor((5 + rng() * 120) * 1e6);
+    return { symbol: sym, name: sym + " (mock)", exchange, currency, base, vol };
+  }
+  // ---------- State ----------
+  let watchlist = DEFAULTS.map(d => ({ ...d }));
+  let selected = watchlist[0].symbol;
+  // refreshNonce bumps when user hits Refresh, changing the "recent" tail.
+  let refreshNonce = 0;
+
+  // ---------- Data generation ----------
+  function generateSeries(profile, points, nonce) {
+    // Two seeds: a stable base for the long history, and a nonce-influenced tail for refresh.
+    const baseSeed = hashSeed(profile.symbol + "|series");
+    const rng = mulberry32(baseSeed);
+    let price = profile.base;
+    const drift = (rng() - 0.5) * 0.0012; // small per-ticker bias
+    const vol = 0.012 + rng() * 0.012;      // daily-ish volatility
+    const series = [];
+
+    for (let i = 0; i < points; i++) {
+      // For the last 12 points, blend in nonce so Refresh visibly changes recent movement.
+      let shock;
+      if (i > points - 12 && nonce > 0) {
+        const rr = mulberry32(hashSeed(profile.symbol + "|nonce|" + nonce + "|" + i));
+        shock = (rr() - 0.5) * 2;
+      } else {
+        shock = (rng() - 0.5) * 2;
+      }
+      // Mean-revert gently toward base to keep it believable.
+      const revert = (profile.base - price) / profile.base * 0.08;
+      const step = (drift + revert + shock * vol);
+      price = Math.max(profile.base * 0.55, price * (1 + step));
+      series.push(price);
+    }
+    return series;
+  }
+
+  function buildQuote(profile, nonce) {
+    const series = generateSeries(profile, 60, nonce);
+    const last = series[series.length - 1];
+    const prevClose = series[series.length - 2];
+    const change = last - prevClose;
+    const changePct = (change / prevClose) * 100;
+
+    // Day range/volume derived from the series/seed so they feel consistent.
+    const rng = mulberry32(hashSeed(profile.symbol + "|day|" + nonce));
+    const daySpan = last * (0.008 + rng() * 0.022);
+    const high = Math.max(last, prevClose) + daySpan * (0.3 + rng() * 0.7);
+    const low = Math.min(last, prevClose) - daySpan * (0.3 + rng() * 0.7);
+    const open = low + (high - low) * (0.2 + rng() * 0.6);
+    const volume = Math.floor(profile.vol * (0.65 + rng() * 0.8));
+
+    // "Recent sessions" summary for insights.
+    const last5 = series.slice(-6);
+    let downDays = 0;
+    let upDays = 0;
+    for (let i = 1; i < last5.length; i++) {
+      if (last5[i] < last5[i - 1]) downDays++;
+      else if (last5[i] > last5[i - 1]) upDays++;
+    }
+    const avgVol = profile.vol;
+    const nearHigh = (last - low) / Math.max(0.0001, (high - low));
+
+    return {
+      symbol: profile.symbol,
+      name: profile.name,
+      exchange: profile.exchange,
+      currency: profile.currency,
+      series,
+      last, prevClose, change, changePct,
+      open, high, low, volume, avgVol,
+      downDays5: downDays,
+      upDays5: upDays,
+      nearHigh
+    };
+  }
+
+  function getSelectedQuote() {
+    const p = watchlist.find(w => w.symbol === selected) || watchlist[0];
+    if (!p) return null;
+    return buildQuote(profileFor(p.symbol), refreshNonce);
+  }
+
+  // ---------- Rendering: watchlist ----------
+  const wlList = document.getElementById("wlList");
+  const wlCount = document.getElementById("wlCount");
+
+  function sparklineSVG(series, up) {
+    const w = 72, h = 28, pad = 3;
+    const min = Math.min.apply(null, series);
+    const max = Math.max.apply(null, series);
+    const span = max - min || 1;
+    const pts = series.map((v, i) => {
+      const x = pad + (i / (series.length - 1)) * (w - pad * 2);
+      const y = h - pad - ((v - min) / span) * (h - pad * 2);
+      return x.toFixed(1) + "," + y.toFixed(1);
+    }).join(" ");
+    const color = up ? cssVar("--up") : cssVar("--down");
+    // last point dot
+    const last = series[series.length - 1];
+    const lx = (pad + (w - pad * 2)).toFixed(1);
+    const ly = (h - pad - ((last - min) / span) * (h - pad * 2)).toFixed(1);
+    return '<svg viewBox="0 0 ' + w + ' ' + h + '" aria-hidden="true" focusable="false">' +
+      '<polyline fill="none" stroke="' + color + '" stroke-width="1.5" stroke-linecap="round" stroke-linejoin="round" points="' + pts + '"/>' +
+      '<circle cx="' + lx + '" cy="' + ly + '" r="1.8" fill="' + color + '"/>' +
+      '</svg>';
+  }
+
+  function renderWatchlist() {
+    wlCount.textContent = "(" + watchlist.length + ")";
+    if (watchlist.length === 0) {
+      wlList.innerHTML = '<div class="wl-empty">No stocks in watchlist. Add a ticker above.</div>';
+      return;
+    }
+    wlList.innerHTML = watchlist.map(item => {
+      const q = buildQuote(profileFor(item.symbol), 0); // sparklines stay stable
+      const isUp = q.change >= 0;
+      const cls = isUp ? "up" : "down";
+      const sign = q.change > 0 ? "+" : "";
+      const sel = item.symbol === selected ? " selected" : "";
+      const arrow = isUp ? "▲" : "▼";
+      return '<div class="wl-row' + sel + '" data-symbol="' + escapeHtml(item.symbol) + '" role="button" tabindex="0" aria-label="Select ' + escapeHtml(item.symbol) + '">' +
+        '<div><div class="wl-sym">' + escapeHtml(item.symbol) + '</div><div class="wl-name">' + escapeHtml(q.name) + '</div></div>' +
+        '<div class="wl-price">' + fmtPrice(q.last, q.currency) + '</div>' +
+        '<div class="wl-chg ' + cls + '">' + arrow + ' ' + fmtPct(q.changePct) + '<br><span style="font-size:11px;opacity:.9">' + sign + fmtPrice(Math.abs(q.change), q.currency) + '</span></div>' +
+        '<div class="wl-spark">' + sparklineSVG(q.series.slice(-20), isUp) + '</div>' +
+        '<button class="wl-remove" data-remove="' + escapeHtml(item.symbol) + '" title="Remove ' + escapeHtml(item.symbol) + '" aria-label="Remove ' + escapeHtml(item.symbol) + '">×</button>' +
+      '</div>';
+    }).join("");
+  }
+
+  function escapeHtml(s) {
+    return String(s).replace(/&/g, "&amp;").replace(/</g, "&lt;").replace(/>/g, "&gt;").replace(/"/g, "&quot;");
+  }
+
+  // ---------- Rendering: detail ----------
+  function renderDetail() {
+    const q = getSelectedQuote();
+    if (!q) {
+      document.getElementById("dSymbol").textContent = "—";
+      document.getElementById("dName").textContent = "No stock selected";
+      document.getElementById("dExch").textContent = "—";
+      document.getElementById("dPrice").textContent = "—";
+      document.getElementById("dChange").textContent = "—";
+      document.getElementById("aiSummaryText").textContent = "Add a stock to the watchlist to see insights.";
+      document.getElementById("aiGrid").innerHTML = "";
+      clearChart();
+      return;
+    }
+    const isUp = q.change >= 0;
+    const cls = isUp ? "up" : "down";
+    const arrow = isUp ? "▲" : "▼";
+    document.getElementById("dSymbol").textContent = q.symbol;
+    document.getElementById("dName").textContent = q.name;
+    document.getElementById("dExch").textContent = q.exchange;
+    document.getElementById("dSession").textContent = "Session: mock intraday · currency " + q.currency;
+
+    const priceEl = document.getElementById("dPrice");
+    priceEl.textContent = fmtPrice(q.last, q.currency);
+    priceEl.className = "big-price " + cls;
+
+    const chgEl = document.getElementById("dChange");
+    chgEl.className = "big-chg " + cls;
+    chgEl.textContent = arrow + " " + fmtChange(q.change, q.currency) + " (" + fmtPct(q.changePct) + ") today";
+
+    document.getElementById("dMeta").textContent = "vs prev close " + fmtPrice(q.prevClose, q.currency) + " · mock delayed quote";
+    document.getElementById("sOpen").textContent = fmtPrice(q.open, q.currency);
+    document.getElementById("sHigh").textContent = fmtPrice(q.high, q.currency);
+    document.getElementById("sLow").textContent = fmtPrice(q.low, q.currency);
+    document.getElementById("sPrev").textContent = fmtPrice(q.prevClose, q.currency);
+    document.getElementById("sVol").textContent = fmtVol(q.volume);
+
+    document.getElementById("chartTitle").textContent = q.symbol + " price movement";
+    document.getElementById("chartRange").textContent = "· 60 sessions (mock)";
+    drawChart(q);
+    renderInsights(q);
+  }
+
+  // ---------- Chart (canvas) ----------
+  const canvas = document.getElementById("priceChart");
+  const ctx = canvas.getContext("2d");
+
+  function clearChart() {
+    const wrap = canvas.parentElement;
+    const w = wrap.clientWidth || 600;
+    const h = wrap.clientHeight || 320;
+    canvas.width = w;
+    canvas.height = h;
+    ctx.clearRect(0, 0, w, h);
+  }
+
+  function drawChart(q) {
+    const wrap = canvas.parentElement;
+    const dpr = window.devicePixelRatio || 1;
+    const w = wrap.clientWidth || 600;
+    const h = wrap.clientHeight || 320;
+    canvas.width = Math.floor(w * dpr);
+    canvas.height = Math.floor(h * dpr);
+    ctx.setTransform(dpr, 0, 0, dpr, 0, 0);
+    ctx.clearRect(0, 0, w, h);
+
+    const pad = { top: 18, right: 58, bottom: 28, left: 12 };
+    const iw = w - pad.left - pad.right;
+    const ih = h - pad.top - pad.bottom;
+    const series = q.series;
+    const min = Math.min.apply(null, series.concat([q.prevClose]));
+    const max = Math.max.apply(null, series.concat([q.prevClose]));
+    const span = (max - min) || 1;
+    const yPad = span * 0.12;
+    const yMin = min - yPad;
+    const yMax = max + yPad;
+    const ySpan = yMax - yMin;
+
+    function xFor(i) { return pad.left + (i / (series.length - 1)) * iw; }
+    function yFor(v) { return pad.top + (1 - (v - yMin) / ySpan) * ih; }
+
+    // Grid lines
+    ctx.strokeStyle = "#1a2736";
+    ctx.lineWidth = 1;
+    ctx.fillStyle = "#6f8198";
+    ctx.font = "11px " + cssVar("--mono");
+    ctx.textAlign = "left";
+    ctx.textBaseline = "middle";
+    const ticks = 5;
+    for (let i = 0; i <= ticks; i++) {
+      const v = yMin + (ySpan * i / ticks);
+      const y = Math.round(yFor(v)) + 0.5;
+      ctx.beginPath();
+      ctx.moveTo(pad.left, y);
+      ctx.lineTo(w - pad.right, y);
+      ctx.stroke();
+      ctx.fillStyle = "#6f8198";
+      ctx.fillText(fmtAxisPrice(v, q.currency), w - pad.right + 6, y);
+    }
+
+    // Prev close reference line
+    const py = Math.round(yFor(q.prevClose)) + 0.5;
+    ctx.strokeStyle = "#5f728a";
+    ctx.lineWidth = 1;
+    ctx.setLineDash([4, 4]);
+    ctx.beginPath();
+    ctx.moveTo(pad.left, py);
+    ctx.lineTo(w - pad.right, py);
+    ctx.stroke();
+    ctx.setLineDash([]);
+
+    // Area fill
+    const up = q.last >= q.prevClose;
+    const stroke = up ? cssVar("--up") : cssVar("--down");
+    const fillTop = up ? "rgba(61,214,140,0.18)" : "rgba(255,107,107,0.16)";
+    const fillBot = "rgba(0,0,0,0)";
+
+    const grad = ctx.createLinearGradient(0, pad.top, 0, pad.top + ih);
+    grad.addColorStop(0, fillTop);
+    grad.addColorStop(1, fillBot);
+    ctx.beginPath();
+    ctx.moveTo(xFor(0), yFor(series[0]));
+    for (let i = 1; i < series.length; i++) ctx.lineTo(xFor(i), yFor(series[i]));
+    ctx.lineTo(xFor(series.length - 1), pad.top + ih);
+    ctx.lineTo(xFor(0), pad.top + ih);
+    ctx.closePath();
+    ctx.fillStyle = grad;
+    ctx.fill();
+
+    // Price line
+    ctx.beginPath();
+    ctx.moveTo(xFor(0), yFor(series[0]));
+    for (let i = 1; i < series.length; i++) ctx.lineTo(xFor(i), yFor(series[i]));
+    ctx.strokeStyle = stroke;
+    ctx.lineWidth = 2;
+    ctx.lineJoin = "round";
+    ctx.lineCap = "round";
+    ctx.stroke();
+
+    // Last point
+    const lx = xFor(series.length - 1);
+    const ly = yFor(series[series.length - 1]);
+    ctx.fillStyle = stroke;
+    ctx.beginPath();
+    ctx.arc(lx, ly, 3.5, 0, Math.PI * 2);
+    ctx.fill();
+    ctx.strokeStyle = "#0a121b";
+    ctx.lineWidth = 2;
+    ctx.stroke();
+
+    // X labels
+    ctx.fillStyle = "#6f8198";
+    ctx.font = "11px " + cssVar("--mono");
+    ctx.textAlign = "center";
+    ctx.textBaseline = "top";
+    const labels = ["-60d", "-45d", "-30d", "-15d", "Now"];
+    for (let i = 0; i < labels.length; i++) {
+      const idx = Math.round(i * (series.length - 1) / (labels.length - 1));
+      ctx.fillText(labels[i], xFor(idx), pad.top + ih + 7);
+    }
+  }
+
+  function fmtAxisPrice(v, currency) {
+    const abs = Math.abs(v);
+    const digits = abs >= 1000 ? 0 : abs >= 1 ? 2 : 4;
+    const n = v.toFixed(digits);
+    if (currency === "HKD") return "HK$" + n;
+    if (currency === "CNY") return "¥" + n;
+    return "$" + n;
+  }
+
+  // ---------- AI Monitor (rule-based, mock) ----------
+  function buildInsights(q) {
+    const insights = [];
+    const isUp = q.changePct >= 0;
+    const absPct = Math.abs(q.changePct);
+
+    // Momentum / daily move
+    if (q.changePct >= 1.5) {
+      insights.push({
+        tone: "bull", icon: "▲", label: "Momentum",
+        text: "Up " + fmtPct(q.changePct) + " today (" + fmtChange(q.change, q.currency) + ") — short-term momentum is positive. The move is strong enough to stand out from normal daily noise."
+      });
+    } else if (q.changePct >= 0.2) {
+      insights.push({
+        tone: "bull", icon: "▲", label: "Momentum",
+        text: "Up " + fmtPct(q.changePct) + " today — modest positive momentum. Price is holding above the previous close without an extreme spike."
+      });
+    } else if (q.changePct <= -1.5) {
+      insights.push({
+        tone: "bear", icon: "▼", label: "Momentum",
+        text: "Down " + fmtPct(q.changePct) + " today (" + fmtChange(q.change, q.currency) + ") — short-term pressure is negative. Watch whether price stabilizes near the day low."
+      });
+    } else if (q.changePct <= -0.2) {
+      insights.push({
+        tone: "bear", icon: "▼", label: "Momentum",
+        text: "Down " + fmtPct(q.changePct) + " today — mild weakness versus the previous close. Not a major breakdown, but momentum is soft."
+      });
+    } else {
+      insights.push({
+        tone: "warn", icon: "•", label: "Momentum",
+        text: "Flat today (" + fmtPct(q.changePct) + ") — price is hovering near the previous close. The market is showing little directional conviction."
+      });
+    }
+
+    // Recent sessions pattern
+    if (q.downDays5 >= 4) {
+      insights.push({
+        tone: "bear", icon: "!", label: "Recent Trend",
+        text: "Down " + q.downDays5 + " of the last 5 sessions — short-term trend is under pressure. Caution: a bounce can happen, but the recent tape is weak."
+      });
+    } else if (q.upDays5 >= 4) {
+      insights.push({
+        tone: "bull", icon: "↑", label: "Recent Trend",
+        text: "Up " + q.upDays5 + " of the last 5 sessions — recent trend is constructive. Momentum has been consistent rather than a one-day move."
+      });
+    } else {
+      insights.push({
+        tone: "warn", icon: "~", label: "Recent Trend",
+        text: "Mixed over the last 5 sessions (" + q.upDays5 + " up, " + q.downDays5 + " down) — no clear short-term trend. Consider waiting for confirmation."
+      });
+    }
+
+    // Volume observation
+    const volRatio = q.volume / q.avgVol;
+    if (volRatio < 0.8) {
+      insights.push({
+        tone: "warn", icon: "◌", label: "Volume",
+        text: "Volume is below average (" + fmtVol(q.volume) + " vs ~" + fmtVol(q.avgVol) + " typical) — conviction is limited. Watch for a breakout or a reversal on higher volume."
+      });
+    } else if (volRatio > 1.25) {
+      insights.push({
+        tone: isUp ? "bull" : "bear", icon: "◉", label: "Volume",
+        text: "Volume is above average (" + fmtVol(q.volume) + " vs ~" + fmtVol(q.avgVol) + " typical) — today's move has more participation than usual, which makes it more noteworthy."
+      });
+    } else {
+      insights.push({
+        tone: "warn", icon: "◔", label: "Volume",
+        text: "Volume is near its typical level (" + fmtVol(q.volume) + ") — activity looks normal. No strong volume signal confirming or contradicting the price move."
+      });
+    }
+
+    // Position in day range
+    if (q.nearHigh > 0.85) {
+      insights.push({
+        tone: "warn", icon: "⎯", label: "Range Position",
+        text: "Price is near the day high (" + fmtPrice(q.last, q.currency) + " vs high " + fmtPrice(q.high, q.currency) + ") — upside momentum is visible, but resistance may appear near the high."
+      });
+    } else if (q.nearHigh < 0.15) {
+      insights.push({
+        tone: "bear", icon: "⎯", label: "Range Position",
+        text: "Price is near the day low (" + fmtPrice(q.last, q.currency) + " vs low " + fmtPrice(q.low, q.currency) + ") — sellers have control so far. Watch for support or a late-session recovery."
+      });
+    } else {
+      const pctRange = Math.round(q.nearHigh * 100);
+      insights.push({
+        tone: "warn", icon: "⎯", label: "Range Position",
+        text: "Price is mid-range (" + pctRange + "% of today's low-to-high band) — there is room both above and below. The day range is " + fmtPrice(q.low, q.currency) + " to " + fmtPrice(q.high, q.currency) + "."
+      });
+    }
+
+    return insights;
+  }
+
+  function renderInsights(q) {
+    const insights = buildInsights(q);
+    const isUp = q.changePct >= 0;
+    const direction = isUp ? "positive" : (q.changePct < 0 ? "negative" : "flat");
+    const summary = q.symbol + " is " + direction + " today (" + fmtPct(q.changePct) + "), trading at " + fmtPrice(q.last, q.currency) +
+      ". The monitor flags " + insights.filter(i => i.tone !== "warn").length + " directional signal(s) and " +
+      insights.filter(i => i.tone === "warn").length + " neutral/watch item(s) based on mock data.";
+    document.getElementById("aiSummaryText").textContent = summary;
+
+    const grid = document.getElementById("aiGrid");
+    grid.innerHTML = insights.map(ins => {
+      return '<article class="insight">' +
+        '<div class="insight-head">' +
+          '<span class="insight-icon ' + ins.tone + '">' + escapeHtml(ins.icon) + '</span>' +
+          '<span class="insight-label">' + escapeHtml(ins.label) + '</span>' +
+        '</div>' +
+        '<p class="insight-text">' + escapeHtml(ins.text) + '</p>' +
+      '</article>';
+    }).join("");
+  }
+
+  // ---------- Interaction ----------
+  function selectSymbol(sym) {
+    selected = sym;
+    // Reset refresh nonce so each selection shows the stable seeded view;
+    // user can hit Refresh for a fresh tail.
+    refreshNonce = 0;
+    renderWatchlist();
+    renderDetail();
+  }
+
+  function addSymbol() {
+    const input = document.getElementById("addInput");
+    const msg = document.getElementById("addMsg");
+    const raw = (input.value || "").trim().toUpperCase();
+    if (!raw) {
+      msg.textContent = "Enter a ticker symbol to add.";
+      return;
+    }
+    // Basic sanity: letters/numbers/dot/dash, short.
+    if (!/^[A-Z0-9.\-]{1,16}$/.test(raw)) {
+      msg.textContent = "Use letters, numbers, '.' or '-' (max 16 chars).";
+      return;
+    }
+    if (watchlist.some(w => w.symbol === raw)) {
+      msg.textContent = raw + " is already in the watchlist.";
+      selectSymbol(raw);
+      input.value = "";
+      return;
+    }
+    const profile = profileFor(raw);
+    watchlist.push({ symbol: profile.symbol, name: profile.name, exchange: profile.exchange, currency: profile.currency, base: profile.base, vol: profile.vol });
+    input.value = "";
+    msg.textContent = "";
+    selected = profile.symbol;
+    renderWatchlist();
+    renderDetail();
+  }
+
+  function removeSymbol(sym) {
+    const idx = watchlist.findIndex(w => w.symbol === sym);
+    if (idx === -1) return;
+    watchlist.splice(idx, 1);
+    if (selected === sym) {
+      selected = watchlist.length ? watchlist[Math.max(0, idx - 1)].symbol : null;
+    }
+    renderWatchlist();
+    renderDetail();
+  }
+
+  // Event delegation for watchlist rows/buttons
+  wlList.addEventListener("click", function (e) {
+    const removeBtn = e.target.closest("[data-remove]");
+    if (removeBtn) {
+      e.preventDefault();
+      e.stopPropagation();
+      removeSymbol(removeBtn.getAttribute("data-remove"));
+      return;
+    }
+    const row = e.target.closest("[data-symbol]");
+    if (row) selectSymbol(row.getAttribute("data-symbol"));
+  });
+
+  wlList.addEventListener("keydown", function (e) {
+    if (e.key !== "Enter" && e.key !== " ") return;
+    const removeBtn = e.target.closest("[data-remove]");
+    if (removeBtn) return; // let button handle itself
+    const row = e.target.closest("[data-symbol]");
+    if (row) {
+      e.preventDefault();
+      selectSymbol(row.getAttribute("data-symbol"));
+    }
+  });
+
+  document.getElementById("addBtn").addEventListener("click", addSymbol);
+  document.getElementById("addInput").addEventListener("keydown", function (e) {
+    if (e.key === "Enter") addSymbol();
+  });
+  document.getElementById("addInput").addEventListener("input", function () {
+    document.getElementById("addMsg").textContent = "";
+  });
+
+  document.getElementById("refreshBtn").addEventListener("click", function () {
+    refreshNonce += 1;
+    renderDetail(); // keep watchlist sparklines stable; refresh detail chart/tail
+  });
+
+  // Redraw chart on resize so canvas stays crisp.
+  let resizeTimer = null;
+  window.addEventListener("resize", function () {
+    clearTimeout(resizeTimer);
+    resizeTimer = setTimeout(function () { renderDetail(); }, 80);
+  });
+
+  // ---------- Clock ----------
+  function tickClock() {
+    const el = document.getElementById("clock");
+    const now = new Date();
+    el.textContent = now.toLocaleString(undefined, {
+      weekday: "short", month: "short", day: "numeric",
+      hour: "2-digit", minute: "2-digit", second: "2-digit"
+    });
+  }
+
+  // ---------- Init ----------
+  renderWatchlist();
+  renderDetail();
+  tickClock();
+  setInterval(tickClock, 1000);
+})();
+</script>
+</body>
+</html>

@@ -1,0 +1,9 @@
+# Secrets
+/coach/.env
+
+# OS / editor
+.DS_Store
+*.swp
+*.swo
+.idea/
+.vscode/
