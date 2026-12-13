@@ -82,7 +82,7 @@
   .sheet.open{transform:translateY(0)}
   .sheet h3{margin:0;font-size:18px}
   .sheet .en{color:var(--dim);font-size:12px;margin:2px 0 16px}
-  .steps{display:grid;grid-template-columns:repeat(3,1fr);gap:10px}
+  .steps{display:grid;grid-template-columns:repeat(2,1fr);gap:10px}
   .step{background:#0b1626;border:1px solid var(--line);border-radius:14px;padding:10px 8px;text-align:center}
   .step .k{font-size:11px;letter-spacing:.1em;color:var(--dim);text-transform:uppercase}
   .step .v{font-size:24px;font-weight:800;margin:2px 0 8px;font-variant-numeric:tabular-nums}
@@ -242,6 +242,11 @@
       <div class="k">组数</div>
       <div class="v" id="vSets">3</div>
       <div class="ctl"><button data-step="sets" data-dir="-1">−</button><button data-step="sets" data-dir="1">＋</button></div>
+    </div>
+    <div class="step">
+      <div class="k">休息</div>
+      <div class="v" id="vRest">90<small>秒</small></div>
+      <div class="ctl"><button data-step="rest" data-dir="-1">−</button><button data-step="rest" data-dir="1">＋</button></div>
     </div>
   </div>
   <div class="row2">
@@ -414,7 +419,7 @@
       <li>
         <span>
           <b>${e.zh}</b>
-          <div class="meta">${e.kg ? e.kg + " kg × " : ""}${e.reps}${e.unit || "次"} × ${e.sets} 组${e.kg ? " · " + fmtNum(entryVolume(e)) + " kg 容量" : ""}</div>
+          <div class="meta">${e.kg ? e.kg + " kg × " : ""}${e.reps}${e.unit || "次"} × ${e.sets} 组${e.rest ? " · 休息 " + e.rest + "秒" : ""}${e.kg ? " · " + fmtNum(entryVolume(e)) + " kg 容量" : ""}</div>
         </span>
         <button class="x" data-del="${i}" aria-label="删除">✕</button>
       </li>`).join("");
@@ -459,9 +464,9 @@
 
   /* ---------- sheet ---------- */
   function openSheet(ex){
-    editing = { ex, kg: ex.kg, reps: ex.reps, sets: ex.sets };
+    editing = { ex, kg: ex.kg, reps: ex.reps, sets: ex.sets, rest: 90 };
     const last = lastEntry(ex.id);
-    if(last){ editing.kg = last.kg; editing.reps = last.reps; editing.sets = last.sets; }
+    if(last){ editing.kg = last.kg; editing.reps = last.reps; editing.sets = last.sets; if(last.rest) editing.rest = last.rest; }
     $("sheetZh").textContent = ex.zh;
     $("sheetEn").textContent = ex.en;
     $("kReps").textContent = ex.unit === "秒" ? "秒数" : "次数";
@@ -478,6 +483,7 @@
     $("vKg").innerHTML = `${editing.kg}<small>kg</small>`;
     $("vReps").textContent = editing.reps;
     $("vSets").textContent = editing.sets;
+    $("vRest").innerHTML = `${editing.rest}<small>秒</small>`;
   }
 
   function closeSheet(){
@@ -524,6 +530,7 @@
     if(key === "kg") editing.kg = Math.max(0, Math.round((editing.kg + dir * 2.5) * 10) / 10);
     if(key === "reps") editing.reps = Math.min(300, Math.max(1, editing.reps + dir));
     if(key === "sets") editing.sets = Math.min(20, Math.max(1, editing.sets + dir));
+    if(key === "rest") editing.rest = Math.min(300, Math.max(30, editing.rest + dir * 15));
     paintSheet();
   });
 
@@ -534,7 +541,7 @@
     if(!editing) return;
     const ex = editing.ex;
     const entry = { ex: ex.id, zh: ex.zh, en: ex.en, kg: editing.kg, reps: editing.reps,
-                    sets: editing.sets, part: state.part };
+                    sets: editing.sets, rest: editing.rest, part: state.part };
     if(ex.unit) entry.unit = ex.unit;
     state.draft.push(entry);
     localSet(DRAFT, state.draft);
