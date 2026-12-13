@@ -157,6 +157,15 @@
     .rows .m{grid-row:2;grid-column:2/4;font-size:12px}
     .rows .go{display:none}
   }
+
+  .bodyMap{display:flex;gap:12px;flex-wrap:wrap;margin:18px 0 10px}
+  .partDot{flex:0 0 auto;display:flex;flex-direction:column;align-items:center;gap:6px;text-decoration:none;color:var(--ink)}
+  .partBadge{width:52px;height:52px;border-radius:50%;display:grid;place-items:center;background:#0c1727;border:1px solid var(--line);font-size:22px;transition:transform .15s ease,border-color .2s}
+  .partDot:hover .partBadge{transform:scale(1.06)}
+  .partBadge.green{border-color:#4fd1c5;background:#0b1e1d}
+  .partBadge.yellow{border-color:#f6c96b;background:#1e1a0f}
+  .partBadge.red{border-color:#ef767a;background:#1e0f10}
+  .partLabel{font-size:12px;color:var(--dim)}
 </style>
 </head>
 <body>
@@ -184,6 +193,7 @@
         <p class="advice" id="readyAdvice">正在读你的睡眠、夜间心率和最近训练量。</p>
       </div>
     </div>
+    <div class="bodyMap" id="bodyMap"></div>
     <div class="signals" id="readySignals"></div>
     <div id="sleepBlock">
       <div class="sect" style="margin:18px 0 8px">最近 14 晚睡眠 <span style="text-transform:none;letter-spacing:0;font-weight:400">· 柱高＝小时，虚线是 7.5 小时</span></div>
@@ -238,10 +248,42 @@
   DEMO.weeks = [{ week:"2026-11-23", minutes:126, km:10.0, sessions:3 },
                 { week:"2026-11-30", minutes:105, km:9.5, sessions:3 }];
 
+  const PARTS = {
+    chest:     { zh:"胸",   en:"Chest" },
+    back:      { zh:"背",   en:"Back" },
+    shoulders: { zh:"肩",   en:"Shoulders" },
+    arms:      { zh:"手臂", en:"Arms" },
+    core:      { zh:"核心", en:"Core" },
+    legs:      { zh:"腿",   en:"Legs" },
+    glutes:    { zh:"臀",   en:"Glutes" }
+  };
+
   function weekStart(d){
     const x = new Date(d); const day = (x.getDay() + 6) % 7;
     x.setDate(x.getDate() - day); x.setHours(0,0,0,0);
     return x.toISOString().slice(0,10);
+  }
+
+  function renderBodyMap(data){
+    const cutoff = Date.now() - 7 * 864e5;
+    const counts = {};
+    (data.workouts || []).forEach(w => {
+      if(!w.lift) return;
+      const t = new Date(w.date).getTime();
+      if(t < cutoff) return;
+      const parts = Array.isArray(w.parts) ? w.parts : [];
+      parts.forEach(p => { counts[p] = (counts[p]||0) + 1; });
+    });
+    const el = document.getElementById("bodyMap");
+    if(!el) return;
+    el.innerHTML = Object.entries(PARTS).map(([k,p]) => {
+      const n = counts[k] || 0;
+      const cls = n >= 2 ? "green" : n === 1 ? "yellow" : "red";
+      return `<a class="partDot" href="lift.html?part=${k}" title="${p.zh} · 最近7天训练 ${n} 次">
+        <div class="partBadge ${cls}">💪</div>
+        <div class="partLabel">${p.zh}</div>
+      </a>`;
+    }).join("");
   }
 
   function isStrength(k){
@@ -691,6 +733,7 @@
         + (data.suunto ? ` · 睡眠与恢复来自 Suunto 导出（${data.suunto.firstDay} → ${data.suunto.lastDay}，${data.suunto.nights} 晚）` : "");
 
     const ready = isDemo ? renderDemoReady() : renderReadiness(data, ws, data.suunto);
+    renderBodyMap(data);
     coachNote(ws, week, isDemo, data, ready, data.suunto);
   }
 

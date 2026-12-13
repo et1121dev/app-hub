@@ -612,6 +612,9 @@
 
   /* ---------- boot ---------- */
   (async function boot(){
+    const params = new URLSearchParams(location.search);
+    const partParam = params.get("part");
+    if(partParam && PARTS[partParam]) state.part = partParam;
     state.draft = localGet(DRAFT, []);
     renderAll();                       // paint immediately, no waiting on network
     await loadSessions();
