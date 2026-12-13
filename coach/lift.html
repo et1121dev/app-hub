@@ -266,7 +266,8 @@
     arms:      { zh:"手臂", en:"Arms",      side:"front" },
     core:      { zh:"核心", en:"Core",      side:"front" },
     legs:      { zh:"腿",   en:"Legs",      side:"front" },
-    glutes:    { zh:"臀",   en:"Glutes",    side:"back"  }
+    glutes:    { zh:"臀",   en:"Glutes",    side:"back"  },
+    rehab:     { zh:"预备", en:"Prehab",    side:"front" }
   };
 
   const EX = {
@@ -319,6 +320,13 @@
       { id:"rdl",        zh:"罗马尼亚硬拉", en:"Romanian Deadlift",   kg:60, reps:8,  sets:3 },
       { id:"bridge",     zh:"臀桥",         en:"Glute Bridge",        kg:0,  reps:15, sets:3 },
       { id:"abduction",  zh:"髋外展",       en:"Hip Abduction",       kg:30, reps:15, sets:3 }
+    ],
+    rehab: [
+      { id:"iso-push",  zh:"等长推",       en:"Isometric Push Hold", kg:0,  reps:30, sets:3, unit:"秒" },
+      { id:"iso-pull",  zh:"等长拉",       en:"Isometric Pull Hold", kg:0,  reps:30, sets:3, unit:"秒" },
+      { id:"iso-squat", zh:"等长蹲",       en:"Isometric Squat Hold",kg:0,  reps:30, sets:3, unit:"秒" },
+      { id:"fascia-roller", zh:"筋膜放松", en:"Fascia Release",      kg:0,  reps:60, sets:2, unit:"秒" },
+      { id:"tendon-ankle", zh:"踝腱等长",  en:"Ankle Tendon Isometric",kg:0, reps:30, sets:3, unit:"秒" }
     ]
   };
 
