@@ -646,6 +646,8 @@
   .note-btn.primary:hover{filter:brightness(1.04)}
   .note-btn.danger{color:#c96454; border-color:#f0d4cc}
   .note-btn.danger:hover{background:#fff3f0}
+  .note-btn.copy{border-color:#c9dccf; color:#5e7a68; background:#f6fbf8}
+  .note-btn.copy:hover{background:#e8f4ec; color:#4a6353}
   .note-status{
     font:11px/1.4 var(--sans); color:#a89aa5; margin-left:auto;
   }
@@ -3072,6 +3074,9 @@ const BIBLE_ZH = {
       dailyEmpty: "No passages yet. Highlight a verse and add it.",
       addToDaily: "Add to daily passage",
       addedToDaily: "Added to daily passage",
+      copyVerse: "Copy verse",
+      copied: "Copied.",
+      copyFailed: "Could not copy.",
       pin: "Pin",
       unpin: "Unpin",
       remove: "Remove",
@@ -3116,6 +3121,9 @@ const BIBLE_ZH = {
       dailyEmpty: "还没有经文。选中一节经文并添加。",
       addToDaily: "加入每日经文",
       addedToDaily: "已加入每日经文",
+      copyVerse: "复制经文",
+      copied: "已复制。",
+      copyFailed: "复制失败。",
       pin: "置顶",
       unpin: "取消置顶",
       remove: "移除",
@@ -3724,9 +3732,10 @@ const BIBLE_ZH = {
     parts.push('<button type="button" class="note-btn" id="verseNoteCancel">' + escapeHtml(t().cancel) + '</button>');
     parts.push('<span class="note-status" id="verseNoteStatus"></span>');
     parts.push('</div></div>');
-    // add to daily passage
+    // add to daily passage and copy verse
     parts.push('<div style="margin-top:12px; display:flex; gap:8px; align-items:center; flex-wrap:wrap;">');
     parts.push('<button type="button" class="note-btn" id="verseAddDaily"' + (alreadyInDaily ? ' disabled' : '') + '>' + escapeHtml(alreadyInDaily ? t().addedToDaily : t().addToDaily) + '</button>');
+    parts.push('<button type="button" class="note-btn copy" id="verseCopy">' + escapeHtml(t().copyVerse) + '</button>');
     if (existing.length) {
       parts.push('<button type="button" class="note-btn" id="verseEditNote">' + escapeHtml(t().edit) + ' note</button>');
       parts.push('<button type="button" class="note-btn danger" id="verseDeleteNote">' + escapeHtml(t().del) + ' note</button>');
@@ -3740,6 +3749,7 @@ const BIBLE_ZH = {
     const cancelBtn = $("verseNoteCancel");
     const status = $("verseNoteStatus");
     const addDailyBtn = $("verseAddDaily");
+    const copyBtn = $("verseCopy");
 
     saveBtn.addEventListener("click", () => {
       const text = input.value.trim();
@@ -3769,6 +3779,23 @@ const BIBLE_ZH = {
       addDailyBtn.addEventListener("click", () => {
         addToDaily(current.book, current.chapter, verse);
         rerenderCurrent();
+      });
+    }
+
+    if (copyBtn) {
+      copyBtn.addEventListener("click", async () => {
+        const verses = getVerses(current.book, current.chapter);
+        const text = verses && verses[verse - 1] ? verses[verse - 1] : "";
+        const ref = refLabel(current.book, current.chapter, verse);
+        const toCopy = ref + " — " + text;
+        try {
+          await navigator.clipboard.writeText(toCopy);
+          copyBtn.textContent = t().copied;
+          setTimeout(() => { copyBtn.textContent = t().copyVerse; }, 1500);
+        } catch (err) {
+          copyBtn.textContent = t().copyFailed;
+          setTimeout(() => { copyBtn.textContent = t().copyVerse; }, 1500);
+        }
       });
     }
 
